@@ -2,7 +2,7 @@
 
 This is the plugin that makes a score sound. When you press Play, it turns every note of every track into audio, using a **sound set**: a library of recorded or synthesised instruments in one of the standard formats, SoundFont (`.sf2`, `.sf3`), DLS (`.dls`) or SFZ (`.sfz`). It plays the moment you open a song, using whatever set your system already has, and gets much better when you give it a good one. [How to use it](use-cases.md) shows how.
 
-Its name in OxiGuitar is **MIDI (SoundFont, SFZ)**. It replaces the older SoundFont plugin: settings and data are carried over once, and a leftover `soundfont.oxp` can be deleted.
+Its name in OxiGuitar is **MIDI (SoundFont, SFZ)**. It took the place of the older SoundFont plugin; a leftover `soundfont.oxp` is not used and can be deleted.
 
 It plays through whatever audio output plugin you have installed. Without one, nothing reaches your speakers.
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-//! OxiGuitar's MIDI plugin, `oxiguitar.midi` (plugin interface 1.4; it
-//! replaces `oxiguitar.soundfont`, docs/design/player.md): the instrument
+//! OxiGuitar's MIDI plugin, `oxiguitar.midi` (docs/design/player.md): the
+//! instrument
 //! `soundfont`, shown as "MIDI (SoundFont, SFZ)", which plays every
 //! class of track through rustysynth 1.3.8, used exactly as published.
 //!
@@ -101,8 +101,8 @@ impl std::fmt::Debug for MidiPlugin {
 /// `folders`), where sound sets go.
 pub(crate) const FOLDER: &str = "soundfonts";
 
-/// The user's `soundfonts` folder, asked for by its name (interface 1.8:
-/// OxiGuitar knows no folder's name).
+/// The user's `soundfonts` folder, asked for by its name (OxiGuitar
+/// knows no folder's name).
 pub(crate) fn user_folder(host: &Host) -> Option<PathBuf> {
     host.folder(FOLDER).ok().map(|f| f.user)
 }
@@ -328,16 +328,9 @@ impl MidiPlugin {
                 url: BETTER_SOUNDS.into(),
             }],
         };
-        if self.host.advise(advice).is_err() {
-            // A host that doesn't know advice (before interface 1.4): the
-            // footer says it, with the link, as it used to.
-            self.host.notify_with_link(
-                Level::Warning,
-                "Playing with your system's basic sound set. Free recorded SFZ sets sound far better.",
-                "Better sounds",
-                BETTER_SOUNDS,
-            );
-        }
+        // Shown once, unless the user silences it; a host that can't show
+        // it now has nothing better to do with it.
+        let _ = self.host.advise(advice);
     }
 }
 
