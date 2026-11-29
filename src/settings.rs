@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
 //! The plugin's Sound Sets window (Plugins → MIDI Sound Sets…, drawn by
-//! `ui/midi.slint`'s `SoundSetsWindow` since interface 1.16; it was the core's settings window until the core stopped owning
-//! anything of a plugin, ADR 0012 of OxiGuitar, and #19): a set for clean,
+//! `ui/midi.slint`'s `SoundSetsWindow`; it was the core's settings window
+//! until the core stopped owning anything of a plugin, ADR 0012 of
+//! OxiGuitar, and #19): a set for clean,
 //! overdriven and distorted
 //! electric guitars, nylon and steel-string guitars, basses, drums and everything else,
 //! for every file (Mateus, 21 Oct 2026; Guitars split in two on 26 Oct 2026,
@@ -385,7 +386,7 @@ fn only_system(found: &[Found]) -> bool {
 /// no score open and while the song plays. Each opening starts from what
 /// is saved, with the sets there are now.
 impl Tool for Window {
-    fn run(&self) -> Result<String, Error> {
+    fn run(&self, _options: Option<&oxiguitar_plugin::serde_json::Value>) -> Result<String, Error> {
         let found = self.found();
         if let Ok(mut listed) = self.listed.lock() {
             *listed = Some(found);
