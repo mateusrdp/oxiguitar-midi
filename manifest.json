@@ -1,5 +1,5 @@
 {
-  "interface": "2.0",
+  "interface": "3.0",
   "id": "oxiguitar.midi",
   "name": "MIDI (SoundFont, SFZ)",
   "version": "0.5.0",
@@ -10,12 +10,8 @@
   "instruments": [
     { "id": "soundfont", "name": "MIDI (SoundFont, SFZ)" }
   ],
-  "replaces": ["oxiguitar.soundfont"],
   "tools": [
     { "id": "sound-sets", "name": "MIDI Sound Sets…", "description": "Picks the sound set each kind of instrument plays: kept with OK, forgotten with Cancel.", "edits": false }
-  ],
-  "track_sections": [
-    { "id": "sound", "title": "Sound" }
   ],
   "folders": ["soundfonts"],
   "ui": "ui/midi.slint",

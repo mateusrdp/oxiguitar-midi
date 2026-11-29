@@ -26,7 +26,7 @@ oxp = []
 # until then, the commit of mateusrdp/oxiguitar#306. Nothing of
 # OxiGuitar's is on crates.io.
 # Now at v0.24.0 (plugin interface 2.0, mateusrdp/oxiguitar#346).
-oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.24.0" }
+oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", rev = "c4ad46ab5e82e9b9dc68240e9508b6faeea29699" }
 # SoundFont synthesis, used exactly as published. MIT, no dependencies.
 rustysynth = "1.3.8"
 # Ogg Vorbis, to decode SoundFont 3 sets' samples. MIT OR Apache-2.0.
@@ -38,8 +38,8 @@ claxon = "0.4.3"
 # The contract suite (tests/contract.rs) and the real-time checks
 # (tests/realtime.rs) run the built .oxp file through OxiGuitar's own plugin
 # host.
-oxiguitar-plugin-test = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.24.0" }
-oxiguitar-host = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.24.0" }
+oxiguitar-plugin-test = { git = "https://github.com/mateusrdp/oxiguitar", rev = "c4ad46ab5e82e9b9dc68240e9508b6faeea29699" }
+oxiguitar-host = { git = "https://github.com/mateusrdp/oxiguitar", rev = "c4ad46ab5e82e9b9dc68240e9508b6faeea29699" }
 serde_json = "1"
 
 # Plugins deny `unsafe` rather than forbid it: `export_plugin!` allows it on

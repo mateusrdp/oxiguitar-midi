@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
 //! #19: the Sound Sets window (Plugins → MIDI Sound Sets…, a view of
-//! `ui/midi.slint` since interface 1.16) changes a draft. A pick is neither
+//! `ui/midi.slint`) changes a draft. A pick is neither
 //! saved nor played until OK; Cancel forgets it; OK saves it once, and
 //! OxiGuitar hears that the settings changed (so it loads the new sets
 //! once). The tool that opens it doesn't edit the score.
@@ -130,7 +130,7 @@ fn picks_are_kept_with_ok_and_forgotten_with_cancel() {
     };
     let saved = || plugins.settings().get("oxiguitar.midi");
     let pick = || {
-        assert_eq!(plugins.run_tool(*tool).unwrap(), "");
+        assert_eq!(plugins.run_tool(*tool, None).unwrap(), "");
         let (options, selected, index) = row(&window, "Clean guitars");
         assert_eq!(selected, 0, "each opening starts from what is saved");
         let sine = options
