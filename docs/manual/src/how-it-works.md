@@ -24,6 +24,8 @@ A sound set holds one recording of each note, struck one way: with the fingers f
 
 A note OxiGuitar says nothing about plays exactly as before. With SoundFonts, notes struck with another tone play on a synthesiser of their own, as palm mutes do.
 
+Those levels, times and tones can be tuned by ear in the picking plugin's **Plugins → Picking…** window. Each time it gets a song ready to play, the MIDI plugin asks the picking plugin for them (its `picking-sound` service); without the picking plugin it plays the numbers above.
+
 The plugin's **Sound Sets** dialog picks one set for each kind of track (clean, overdriven and distorted electric guitars, nylon and steel guitars, basses, drums, everything else). A track's **Sound** section can follow another row or use a set of its own. An `oxiguitar-set.json` file beside a set gives it a short name, a role, a licence and a credit.
 
 ## The strategy

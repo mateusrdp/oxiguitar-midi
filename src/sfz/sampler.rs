@@ -47,7 +47,7 @@ use super::sample::{Pcm, Sample};
 use super::sinc::{self, BEFORE, TAPS};
 use crate::biquad::{Biquad, Coefficients, Shape, coefficients};
 use crate::palm::Mute;
-use crate::pluck::{Strike, Tone, ToneFilter};
+use crate::pluck::{Pluck, Strike, ToneFilter};
 
 /// The most voices a track sounds at once.
 pub(crate) const VOICES: usize = 256;
@@ -544,7 +544,7 @@ struct Held {
     /// The palm on it, for its voices and its release samples.
     mute: Option<Mute>,
     /// How it was struck, likewise.
-    strike: Strike,
+    pluck: Pluck,
     /// Its end came, but a note not picked on its string may carry it on
     /// in the same call.
     ending: bool,
@@ -998,14 +998,14 @@ impl Sampler {
 
     /// Starts note `note`: the regions it triggers. It ends early at `cut`
     /// (seconds of the score; infinity for its written end), `mute` damps
-    /// it (a palm mute), and it sounds as `strike` says it was struck.
+    /// it (a palm mute), and it sounds as `pluck` says it was struck.
     pub(crate) fn note_on(
         &mut self,
         note: &RtNote,
         pitch: &[PitchPoint],
         cut: f64,
         mute: Option<Mute>,
-        strike: Strike,
+        pluck: Pluck,
     ) {
         let key = note.key.min(127);
         let key = match self.reach {
@@ -1040,7 +1040,7 @@ impl Sampler {
                     0.0,
                     born,
                     pitch,
-                    (mute, strike),
+                    (mute, pluck),
                 );
             }
         }
@@ -1056,7 +1056,7 @@ impl Sampler {
                 note: *note,
                 cut,
                 mute,
-                strike,
+                pluck,
                 ending: false,
             });
         }
@@ -1121,7 +1121,7 @@ impl Sampler {
         attenuation_db: f32,
         born: u64,
         pitch: &[PitchPoint],
-        (mute, strike): (Option<Mute>, Strike),
+        (mute, pluck): (Option<Mute>, Pluck),
     ) {
         let (source, polyphony, note_polyphony, group) = {
             let r = &self.sfz.instrument.regions[i];
@@ -1326,9 +1326,8 @@ impl Sampler {
             filter_eg,
             filter,
             palm: mute,
-            tone: (strike.tone != Tone::Set)
-                .then(|| ToneFilter::new(strike.tone, self.rate as f32)),
-            strike,
+            tone: pluck.tone,
+            strike: pluck.strike,
             lfos,
             seconds: 0.0,
             fade: None,
@@ -1438,9 +1437,12 @@ impl Sampler {
             if self.plays(i as usize, h.key, h.velocity, rand, Event::Off, others) {
                 let decay = self.sfz.instrument.regions[i as usize].rt_decay * held_seconds;
                 // A release sample has the note's tone, not its onset.
-                let strike = Strike {
-                    rise: 0.0,
-                    ..h.strike
+                let pluck = Pluck {
+                    strike: Strike {
+                        rise: 0.0,
+                        ..h.pluck.strike
+                    },
+                    ..h.pluck
                 };
                 self.start(
                     i as usize,
@@ -1450,7 +1452,7 @@ impl Sampler {
                     decay,
                     born,
                     pitch,
-                    (h.mute, strike),
+                    (h.mute, pluck),
                 );
             }
         }
@@ -1854,7 +1856,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         let out = render(&mut s, 64);
         // Centre pan keeps the level; velocity 127 is full.
@@ -1867,7 +1869,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         assert_eq!(s.sounding(), 1);
     }
@@ -1885,7 +1887,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         let out = render(&mut s, RATE as usize / 4);
         let f = hz(&out[480..]);
@@ -1898,7 +1900,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         s.update(&[], 0.0, 0.0);
         for v in s.voices.iter_mut().filter(|v| v.active) {
@@ -1930,7 +1932,7 @@ mod tests {
                 &[],
                 f64::INFINITY,
                 None,
-                Strike::AS_RECORDED,
+                Pluck::AS_RECORDED,
             );
             let out = render(&mut s, 64);
             let gain = volume7() * (f32::from(v) / 127.0).powi(2);
@@ -1958,7 +1960,7 @@ mod tests {
                 &[],
                 f64::INFINITY,
                 None,
-                Strike::AS_RECORDED,
+                Pluck::AS_RECORDED,
             );
             let out = render(s, 64);
             ((out[32] / volume7()) * 10.0).round() / 10.0
@@ -1972,7 +1974,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         assert_eq!(s.sounding(), 0);
         assert_eq!(level(&mut s, 3), 0.6);
@@ -1995,7 +1997,7 @@ mod tests {
                 &[],
                 f64::INFINITY,
                 None,
-                Strike::AS_RECORDED,
+                Pluck::AS_RECORDED,
             );
             s.update(&[], 0.0, 0.0);
             let out = render(s, RATE as usize / 2);
@@ -2030,7 +2032,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         render(&mut s, 480);
         s.note_on(
@@ -2038,7 +2040,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         let out = render(&mut s, 960);
         // Gone within off_time's 6 ms (288 frames).
@@ -2063,7 +2065,7 @@ mod tests {
                 &[],
                 f64::INFINITY,
                 None,
-                Strike::AS_RECORDED,
+                Pluck::AS_RECORDED,
             );
             render(&mut s, held);
             assert_eq!(peak(&render(&mut s, 64)), 0.0);
@@ -2089,7 +2091,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         let held = render(&mut s, 4_800);
         assert!(held[4_000] > 0.25, "{}", held[4_000]);
@@ -2108,7 +2110,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         let out = render(&mut s, 400);
         assert!(peak(&out[200..]) < 1e-6);
@@ -2122,7 +2124,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         render(&mut s, 64);
         s.note_off(1, &[]);
@@ -2141,7 +2143,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         render(&mut s, 480);
         s.stop();
@@ -2150,7 +2152,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         let out = render(&mut s, 480);
         // Old and new together for 2.5 ms (120 frames), then the new alone.
@@ -2168,7 +2170,7 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         s.end_string(1, &[]);
         s.note_on(
@@ -2176,14 +2178,14 @@ mod tests {
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         s.note_on(
             &note(3, 64, 127, 2),
             &[],
             f64::INFINITY,
             None,
-            Strike::AS_RECORDED,
+            Pluck::AS_RECORDED,
         );
         render(&mut s, 4_800);
         assert_eq!(s.sounding(), 2);

@@ -66,7 +66,7 @@ use oxiguitar_plugin::{Error, ErrorKind, Renderer};
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 
 use crate::palm::{self, Mute};
-use crate::pluck::{self, Strike, Tick, Tone, ToneFilter};
+use crate::pluck::{self, Calibration, Pluck, Strike, Tick, Tone, ToneFilter};
 use crate::sfz::maps::Map;
 use crate::sfz::sampler::Sampler;
 
@@ -485,7 +485,7 @@ fn sampler_note_on(
     map: Option<&Map>,
     note: &RtNote,
     pitch: &[PitchPoint],
-    strike: Strike,
+    pluck: Pluck,
 ) {
     let mut n = *note;
     if let Some(map) = map {
@@ -535,14 +535,14 @@ fn sampler_note_on(
     // it, so its level falls only where the set has none.
     let mute =
         (what == Asked::PalmMute).then(|| Mute::new(f64::from(note.key), articulation.is_none()));
-    sampler.note_on(&n, pitch, cut, mute, strike);
+    sampler.note_on(&n, pitch, cut, mute, pluck);
 }
 
-/// How `note` is struck on a track of `program`: a note not picked
-/// (hammered, tapped, slapped) is no stroke.
-fn struck(note: &RtNote, program: u8) -> Strike {
+/// How `note` is struck on a track of `program`, by `c`'s numbers: a note
+/// not picked (hammered, tapped, slapped) is no stroke.
+fn struck(note: &RtNote, program: u8, c: &Calibration) -> Strike {
     if note.attack == attack::PICKED {
-        Strike::of(note, program)
+        Strike::of(note, program, c)
     } else {
         Strike::AS_RECORDED
     }
@@ -557,6 +557,8 @@ pub(crate) struct Player {
     fade: usize,
     /// Frames a second.
     rate: f64,
+    /// The numbers notes are struck by.
+    calibration: Calibration,
 }
 
 impl std::fmt::Debug for Player {
@@ -595,7 +597,11 @@ impl Player {
     /// Gets ready to play `prepare.tracks`, each with its `sounds`:
     /// synthesisers at `prepare.rate`, set to each track's program, or an
     /// SFZ instrument's sampler.
-    pub(crate) fn new(prepare: &Prepare, sounds: &[Sound]) -> Result<Player, Error> {
+    pub(crate) fn new(
+        prepare: &Prepare,
+        sounds: &[Sound],
+        calibration: Calibration,
+    ) -> Result<Player, Error> {
         let mut settings = SynthesizerSettings::new(prepare.rate as i32);
         settings.block_size = BLOCK;
         settings.maximum_polyphony = POLYPHONY;
@@ -611,7 +617,12 @@ impl Player {
             .zip(sounds)
             .enumerate()
             .map(|(i, (t, sound))| match sound {
-                Sound::Font(font) => Ok(Part::Synth(Box::new(track(t, font, &settings)?))),
+                Sound::Font(font) => Ok(Part::Synth(Box::new(track(
+                    t,
+                    font,
+                    &settings,
+                    &calibration,
+                )?))),
                 Sound::Sfz(sfz) => {
                     let strings = !t.percussion && !t.tuning.is_empty();
                     // Each track's own random numbers, the same on every
@@ -623,7 +634,7 @@ impl Player {
                     );
                     Ok(Part::Sampler {
                         program: t.program.min(127),
-                        tick: Box::new(Tick::new(f64::from(prepare.rate.max(1)))),
+                        tick: Box::new(Tick::new(f64::from(prepare.rate.max(1)), &calibration)),
                         map: crate::sfz::maps::for_instrument(&sfz.instrument.path),
                         sampler: Box::new(if strings {
                             sampler.for_strings()
@@ -640,6 +651,7 @@ impl Player {
             sounding: [None; NOTES],
             fade: (prepare.rate / FADE_PER_SECOND).max(1) as usize,
             rate: f64::from(prepare.rate.max(1)),
+            calibration,
         })
     }
 
@@ -653,11 +665,12 @@ impl Player {
                 program,
                 tick,
             }) => {
-                let strike = struck(note, *program);
+                let strike = struck(note, *program, &self.calibration);
                 if strike.tick > 0.0 {
                     tick.strike(note.key, strike.tick);
                 }
-                sampler_note_on(sampler, *strings, *map, note, pitch, strike);
+                let pluck = Pluck::new(strike, self.rate as f32, &self.calibration);
+                sampler_note_on(sampler, *strings, *map, note, pitch, pluck);
                 return;
             }
             None => return,
@@ -665,7 +678,7 @@ impl Player {
         let channel = track.channel_of(note);
         let on_string = !track.strings.is_empty() && note.string > 0;
         let muted = note.sound == sound::PALM_MUTE;
-        let strike = struck(note, track.program);
+        let strike = struck(note, track.program, &self.calibration);
         let layer = if muted {
             layer::MUTED
         } else if strike.tone != Tone::Set {
@@ -899,6 +912,7 @@ fn track(
     t: &PreparedTrack,
     font: &Arc<SoundFont>,
     settings: &SynthesizerSettings,
+    calibration: &Calibration,
 ) -> Result<Track, Error> {
     let synth = || {
         Synthesizer::new(font, settings)
@@ -958,8 +972,9 @@ fn track(
                 Tone::Flesh
             },
             settings.sample_rate as f32,
+            calibration,
         ),
-        tick: Tick::new(f64::from(settings.sample_rate)),
+        tick: Tick::new(f64::from(settings.sample_rate), calibration),
         heard: [true, false, false],
     })
 }
@@ -1127,7 +1142,7 @@ mod tests {
         t: PreparedTrack,
         sound: Sound,
     ) -> (Vec<f32>, Player) {
-        let mut p = Player::new(&prepare(vec![t]), &[sound]).unwrap();
+        let mut p = Player::new(&prepare(vec![t]), &[sound], Calibration::default()).unwrap();
         let step = 1.0 / 48_000.0;
         let total = (seconds * 48_000.0) as usize;
         let mut out = Vec::with_capacity(total);
@@ -1449,7 +1464,12 @@ mod tests {
 
     #[test]
     fn a_note_sounds_within_the_resolution_and_stops_after_its_release() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         assert!(render(&mut p, &[], 64).iter().all(|v| *v == 0.0));
         let a = note(1, 1, 64);
         let l = render(&mut p, &[on(a)], 64);
@@ -1466,7 +1486,12 @@ mod tests {
 
     #[test]
     fn a_new_note_on_a_string_ends_the_one_before() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         let (a, b) = (note(1, 2, 60), note(2, 2, 62));
         let _ = render(&mut p, &[on(a)], 64);
         let _ = render(&mut p, &[on(b)], 64);
@@ -1479,7 +1504,12 @@ mod tests {
 
     #[test]
     fn stopping_fades_out_at_once_and_the_next_notes_start_at_full_level() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         let a = note(1, 1, 64);
         let _ = render(&mut p, &[on(a)], 256);
         let full = render(&mut p, &[], 256);
@@ -1509,7 +1539,12 @@ mod tests {
 
     #[test]
     fn notes_on_other_strings_ring_together() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         let _ = render(&mut p, &[on(note(1, 1, 64)), on(note(2, 2, 59))], 64);
         assert_eq!(p.sounding.iter().flatten().count(), 2);
     }
@@ -1522,6 +1557,7 @@ mod tests {
         let mut p = Player::new(
             &prepare(vec![guitar(), bass]),
             &[Sound::Font(font()), Sound::Font(font())],
+            Calibration::default(),
         )
         .unwrap();
         let mut n = note(1, 1, 40);

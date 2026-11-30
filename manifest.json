@@ -14,6 +14,7 @@
     { "id": "sound-sets", "name": "MIDI Sound Sets…", "description": "Picks the sound set each kind of instrument plays: kept with OK, forgotten with Cancel.", "edits": false }
   ],
   "folders": ["soundfonts"],
+  "requires": ["picking-sound"],
   "ui": "ui/midi.slint",
   "views": [
     { "id": "sound-sets", "component": "SoundSetsWindow", "place": "window" }
