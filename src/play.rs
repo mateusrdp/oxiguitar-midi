@@ -498,17 +498,25 @@ impl Player {
             .enumerate()
             .map(|(i, (t, sound))| match sound {
                 Sound::Font(font) => Ok(Part::Synth(Box::new(track(t, font, &settings)?))),
-                Sound::Sfz(sfz) => Ok(Part::Sampler {
-                    map: crate::sfz::maps::for_instrument(&sfz.instrument.path),
+                Sound::Sfz(sfz) => {
+                    let strings = !t.percussion && !t.tuning.is_empty();
                     // Each track's own random numbers, the same on every
                     // play: renders are repeatable.
-                    sampler: Box::new(Sampler::new(
+                    let sampler = Sampler::new(
                         sfz.clone(),
                         prepare.rate,
                         0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1),
-                    )),
-                    strings: !t.percussion && !t.tuning.is_empty(),
-                }),
+                    );
+                    Ok(Part::Sampler {
+                        map: crate::sfz::maps::for_instrument(&sfz.instrument.path),
+                        sampler: Box::new(if strings {
+                            sampler.for_strings()
+                        } else {
+                            sampler
+                        }),
+                        strings,
+                    })
+                }
             })
             .collect::<Result<Vec<_>, Error>>()?;
         let frames = prepare.frames as usize;
@@ -1343,6 +1351,21 @@ mod tests {
         let (out, _) = play_with(&[(0.0, on(a))], &[], 0.5, guitar(), sound);
         assert!(peak(&out, 0.05, 0.1) > 0.1);
         assert!(peak(&out, 0.25, 0.5) < 1e-3, "{}", peak(&out, 0.25, 0.5));
+    }
+
+    #[test]
+    fn a_lowered_tunings_notes_below_an_sfz_guitar_play_retuned() {
+        // Karoryfer's Green from E2 (#351): D2 on a drop D sixth string.
+        let mut d = note(1, 6, 38);
+        d.end = 1.0;
+        let sound = sfz(
+            "/s/karoryfer.black-and-green-guitars/Programs/06-green_hammer-on.sfz",
+            "<region> sample=sine.wav pitch_keycenter=69 lokey=40 hikey=86",
+            vec![("sine.wav", sine_sample(0.5))],
+        );
+        let (out, _) = play_with(&[(0.0, on(d))], &[], 0.5, guitar(), sound);
+        let f = hz(&out, 0.1, 0.5);
+        assert!((f - 73.4).abs() < 2.0, "{f}");
     }
 
     #[test]

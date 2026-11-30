@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Notes below an SFZ guitar's lowest key were silent** (mateusrdp/oxiguitar#351): the clean guitars' set (Karoryfer's Green) is recorded from E2, so Eb, D and lower tunings lost their lowest notes. A string track's note past an SFZ instrument's keys now plays the nearest key retuned to it, and a guitar's note on a key switch's key (drop C on the key-switched programs) plays instead of switching.
+
 ## [0.6.2] - 2026-11-30
 
 ### Removed

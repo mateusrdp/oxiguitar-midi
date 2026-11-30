@@ -10,8 +10,10 @@
 //!   one random number for the note against `lorand`..`hirand`, each
 //!   region's own round-robin count (`seq_length`, `seq_position`), the
 //!   trigger (`attack`, `first`, `legato`; `release` regions on the
-//!   note's end). A region whose group another chokes (`off_by`) stops the
-//!   voices of that group; `polyphony` and `note_polyphony` limit them.
+//!   note's end). A string track's note past the instrument's keys plays
+//!   the nearest key's regions, retuned. A region whose group another
+//!   chokes (`off_by`) stops the voices of that group; `polyphony` and
+//!   `note_polyphony` limit them.
 //! - **A voice** reads its sample through a 32-tap windowed sinc
 //!   (`sinc.rs`) at the speed its pitch asks for: the key's distance from
 //!   the region's centre, tuning, the timeline's pitch curve (bends,
@@ -492,7 +494,8 @@ struct Voice {
     cents: f64,
     moving: f64,
     /// Cents from the key it started at to the note it carries on now (a
-    /// hammer-on, a pull-off, a legato slide).
+    /// hammer-on, a pull-off, a legato slide), or to its note past a string
+    /// track's reach.
     carried: f64,
     gain: f32,
     /// The pan, width and position, as a matrix from the sample's two
@@ -814,6 +817,10 @@ pub(crate) struct Sampler {
     /// The keys that switch, and the last switched to.
     switches: Option<(u8, u8)>,
     switch: Option<u8>,
+    /// A string track's: the instrument's lowest and highest keys with
+    /// regions, that its notes past them play retuned
+    /// ([`Sampler::for_strings`]).
+    reach: Option<(u8, u8)>,
     keys_down: [bool; 128],
     previous_key: Option<u8>,
     alternate: bool,
@@ -870,6 +877,7 @@ impl Sampler {
             off_key: off_key.into_iter().map(Vec::into_boxed_slice).collect(),
             switches,
             switch,
+            reach: None,
             keys_down: [false; 128],
             previous_key: None,
             alternate: false,
@@ -878,6 +886,22 @@ impl Sampler {
             kernel: sinc::kernel(),
             sfz,
         }
+    }
+
+    /// Plays a string track: a note past the instrument's keys plays its
+    /// nearest key's regions retuned to the note, and no note switches.
+    /// Guitar sets are recorded in standard tuning (Karoryfer's from E2),
+    /// so a lowered tuning's low notes would otherwise be silent, or land
+    /// on the key switches just below (#351).
+    pub(crate) fn for_strings(mut self) -> Sampler {
+        let mut keys = self
+            .on_key
+            .iter()
+            .enumerate()
+            .filter(|(_, list)| !list.is_empty())
+            .map(|(k, _)| k as u8);
+        self.reach = keys.next().map(|lo| (lo, keys.next_back().unwrap_or(lo)));
+        self
     }
 
     /// Whether a key is one of the instrument's key switches.
@@ -1049,9 +1073,15 @@ impl Sampler {
     /// (seconds of the score; infinity for its written end).
     pub(crate) fn note_on(&mut self, note: &RtNote, pitch: &[PitchPoint], cut: f64) {
         let key = note.key.min(127);
-        if self.is_switch(key) {
-            self.switch = Some(key);
-        }
+        let key = match self.reach {
+            Some((lo, hi)) => key.clamp(lo, hi),
+            None => {
+                if self.is_switch(key) {
+                    self.switch = Some(key);
+                }
+                key
+            }
+        };
         let others = self.held.iter().flatten().count();
         self.set_note_controllers(key, note.velocity);
         let rand = self.random.unit();
@@ -1322,6 +1352,9 @@ impl Sampler {
             state.held = self.random.unit() * 2.0 - 1.0;
         }
         let delay = r.delay + self.random.unit() * r.delay_random + self.added(r, Target::Delay);
+        // A note played on a nearer key (past a string track's reach)
+        // sounds at its own.
+        let carried = (f64::from(note.key) - f64::from(key)) * 100.0;
         let voice = Voice {
             active: true,
             note: *note,
@@ -1336,8 +1369,8 @@ impl Sampler {
             one_shot: mode == LoopMode::OneShot,
             base_speed: sample_rate / self.rate,
             cents,
-            moving: cents_at(super::super::play::run(pitch, note), note.start),
-            carried: 0.0,
+            moving: cents_at(super::super::play::run(pitch, note), note.start) + carried,
+            carried,
             gain,
             matrix: matrix(stereo, pan, width, position),
             stereo,
@@ -1918,6 +1951,37 @@ mod tests {
         s.note_on(&note(2, 38, 127, 0), &[], f64::INFINITY);
         assert_eq!(s.sounding(), 0);
         assert_eq!(level(&mut s, 3), 0.6);
+    }
+
+    #[test]
+    fn a_string_tracks_notes_past_the_instruments_keys_play_the_nearest_retuned() {
+        // Recorded from E2 with key switches just below, as Karoryfer's
+        // guitars (#351).
+        let text = "<global> sw_lokey=36 sw_hikey=38 sw_default=36\n\
+                    <group> sw_last=36 <region> sample=sine.wav pitch_keycenter=69 lokey=60 hikey=80\n\
+                    <group> sw_last=37 <region> sample=sine.wav pitch_keycenter=69 lokey=60 hikey=80";
+        // Long enough to sound two octaves up for half a second.
+        let samples = || vec![("sine.wav", sine(RATE, 440.0, 4.0))];
+        let pitch_of = |s: &mut Sampler, id, key| {
+            s.stop();
+            render(s, 480);
+            s.note_on(&note(id, key, 127, 1), &[], f64::INFINITY);
+            s.update(&[], 0.0, 0.0);
+            let out = render(s, RATE as usize / 2);
+            (s.sounding(), hz(&out[480..]))
+        };
+        // Zero crossings over half a second: the key, within a quarter tone.
+        let sounds =
+            |(voices, f): (usize, f64), hz: f64| voices == 1 && (f / hz - 1.0).abs() < 0.025;
+        let mut s = instrument(text, samples()).for_strings();
+        assert!(sounds(pitch_of(&mut s, 1, 57), hertz(57.0)));
+        assert!(sounds(pitch_of(&mut s, 2, 93), hertz(93.0)));
+        // A note on a key switch's key plays too, and doesn't switch.
+        assert!(sounds(pitch_of(&mut s, 3, 37), hertz(37.0)));
+        assert_eq!(s.switch, Some(36));
+        // Any other track's notes stay within the instrument's keys.
+        let mut s = instrument(text, samples());
+        assert_eq!(pitch_of(&mut s, 4, 57).0, 0);
     }
 
     #[test]
