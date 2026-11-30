@@ -42,6 +42,7 @@ pub(crate) mod info;
 pub(crate) mod links;
 pub(crate) mod palm;
 pub(crate) mod play;
+pub(crate) mod pluck;
 pub(crate) mod riff;
 pub(crate) mod sets;
 pub(crate) mod settings;

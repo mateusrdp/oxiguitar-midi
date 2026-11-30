@@ -15,6 +15,15 @@ Most SFZ guitars are recorded in standard tuning, from low E up. When a guitar o
 
 Sound sets have no palm-muted samples, so the plugin damps the set's ordinary note itself, the way a palm on the strings does: the pick's click comes through, then a filter closes over the note's upper harmonics within a few hundredths of a second and the note fades to silence in under a second. Clean, that gives the percussive thump; through a distorted amp, the chug. SoundFont sets mix every string into one sound, so a track's palm mutes play on a synthesiser of their own whose sound goes through that filter.
 
+A sound set holds one recording of each note, struck one way: with the fingers for the nylon guitar and the fingered bass, with a pick for everything else, and down. When OxiGuitar says a note was struck otherwise (written in the score, or worked out by the [picking plugin](https://mateusrdp.github.io/oxiguitar-picking/)), the plugin plays the difference:
+
+- **Fingers on a set recorded with a pick** sound rounder: a gentle filter over the highs, and an onset a few thousandths of a second softer (the thumb's a little more). A **pick on a set recorded with the fingers** gets a lift in the highs instead.
+- **An upstroke** is a little softer than a downstroke (1.5 dB) and less sudden. Fingers strike up and the thumb down as their natural strokes, so for them the direction changes nothing.
+- **The same stroke twice on a ringing string** (a restrike) adds the tick of the pick landing on the vibrating string: a short burst of high noise, about 12 dB under what was ringing, gone within 5 thousandths of a second. A finger lands softer.
+- **The same stroke on to another string** (a glide, as in a sweep) is a touch softer and smoother, with no tick.
+
+A note OxiGuitar says nothing about plays exactly as before. With SoundFonts, notes struck with another tone play on a synthesiser of their own, as palm mutes do.
+
 The plugin's **Sound Sets** dialog picks one set for each kind of track (clean, overdriven and distorted electric guitars, nylon and steel guitars, basses, drums, everything else). A track's **Sound** section can follow another row or use a set of its own. An `oxiguitar-set.json` file beside a set gives it a short name, a role, a licence and a credit.
 
 ## The strategy

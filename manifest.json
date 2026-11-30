@@ -1,5 +1,5 @@
 {
-  "interface": "3.0",
+  "interface": "3.1",
   "id": "oxiguitar.midi",
   "name": "MIDI (SoundFont, SFZ)",
   "version": "0.6.2",

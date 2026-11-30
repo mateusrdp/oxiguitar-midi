@@ -47,6 +47,7 @@ use super::sample::{Pcm, Sample};
 use super::sinc::{self, BEFORE, TAPS};
 use crate::biquad::{Biquad, Coefficients, Shape, coefficients};
 use crate::palm::Mute;
+use crate::pluck::{Strike, Tone, ToneFilter};
 
 /// The most voices a track sounds at once.
 pub(crate) const VOICES: usize = 256;
@@ -422,6 +423,9 @@ struct Voice {
     filter: Filter,
     /// The palm on it (a palm mute), after its own filter.
     palm: Option<Mute>,
+    /// How it was struck: its tone, after the palm, and its onset.
+    tone: Option<ToneFilter>,
+    strike: Strike,
     lfos: [LfoState; LFOS],
     /// Seconds since it started sounding, for LFOs and vibrato.
     seconds: f32,
@@ -496,6 +500,8 @@ impl Voice {
             resonance: 0.0,
         },
         palm: None,
+        tone: None,
+        strike: Strike::AS_RECORDED,
         lfos: [LfoState {
             index: None,
             phase: 0.0,
@@ -537,6 +543,8 @@ struct Held {
     cut: f64,
     /// The palm on it, for its voices and its release samples.
     mute: Option<Mute>,
+    /// How it was struck, likewise.
+    strike: Strike,
     /// Its end came, but a note not picked on its string may carry it on
     /// in the same call.
     ending: bool,
@@ -989,14 +997,15 @@ impl Sampler {
     }
 
     /// Starts note `note`: the regions it triggers. It ends early at `cut`
-    /// (seconds of the score; infinity for its written end), and `mute`
-    /// damps it (a palm mute).
+    /// (seconds of the score; infinity for its written end), `mute` damps
+    /// it (a palm mute), and it sounds as `strike` says it was struck.
     pub(crate) fn note_on(
         &mut self,
         note: &RtNote,
         pitch: &[PitchPoint],
         cut: f64,
         mute: Option<Mute>,
+        strike: Strike,
     ) {
         let key = note.key.min(127);
         let key = match self.reach {
@@ -1023,7 +1032,16 @@ impl Sampler {
                     self.choke_for(&list, key, note.velocity, born);
                     choked = true;
                 }
-                self.start(i as usize, note, key, note.velocity, 0.0, born, pitch, mute);
+                self.start(
+                    i as usize,
+                    note,
+                    key,
+                    note.velocity,
+                    0.0,
+                    born,
+                    pitch,
+                    (mute, strike),
+                );
             }
         }
         self.on_key[usize::from(key)] = list;
@@ -1038,6 +1056,7 @@ impl Sampler {
                 note: *note,
                 cut,
                 mute,
+                strike,
                 ending: false,
             });
         }
@@ -1102,7 +1121,7 @@ impl Sampler {
         attenuation_db: f32,
         born: u64,
         pitch: &[PitchPoint],
-        mute: Option<Mute>,
+        (mute, strike): (Option<Mute>, Strike),
     ) {
         let (source, polyphony, note_polyphony, group) = {
             let r = &self.sfz.instrument.regions[i];
@@ -1307,6 +1326,9 @@ impl Sampler {
             filter_eg,
             filter,
             palm: mute,
+            tone: (strike.tone != Tone::Set)
+                .then(|| ToneFilter::new(strike.tone, self.rate as f32)),
+            strike,
             lfos,
             seconds: 0.0,
             fade: None,
@@ -1415,8 +1437,20 @@ impl Sampler {
         for &i in list.iter() {
             if self.plays(i as usize, h.key, h.velocity, rand, Event::Off, others) {
                 let decay = self.sfz.instrument.regions[i as usize].rt_decay * held_seconds;
+                // A release sample has the note's tone, not its onset.
+                let strike = Strike {
+                    rise: 0.0,
+                    ..h.strike
+                };
                 self.start(
-                    i as usize, &h.note, h.key, h.velocity, decay, born, pitch, h.mute,
+                    i as usize,
+                    &h.note,
+                    h.key,
+                    h.velocity,
+                    decay,
+                    born,
+                    pitch,
+                    (h.mute, strike),
                 );
             }
         }
@@ -1574,6 +1608,8 @@ impl Sampler {
             };
             let speed = v.base_speed * ratio(cents);
             let mut taps = [[0.0f32; TAPS]; 2];
+            // The block's first frame that sounds: the onset counts from it.
+            let first = f;
             while f < frames {
                 if let Some((left_frames, total)) = v.fade {
                     if left_frames == 0 {
@@ -1594,7 +1630,11 @@ impl Sampler {
                     e.next();
                 }
                 let fade = v.fade.map_or(1.0, |(l, t)| l as f32 / t as f32);
-                let level = env * gain * fade;
+                let onset = v
+                    .strike
+                    .onset(f64::from(v.seconds) + (f - first) as f64 / rate)
+                    as f32;
+                let level = env * gain * fade * onset * v.strike.gain;
                 let (mut a, mut b) = match sample {
                     Some(s) => {
                         let i = v.pos.floor();
@@ -1628,6 +1668,10 @@ impl Sampler {
                 if let Some(m) = &mut v.palm {
                     a = m.run(0, a);
                     b = m.run(1, b);
+                }
+                if let Some(t) = &mut v.tone {
+                    a = t.run(0, a);
+                    b = t.run(1, b);
                 }
                 left[f] += (matrix[0] * a + matrix[1] * b) * level;
                 right[f] += (matrix[2] * a + matrix[3] * b) * level;
@@ -1805,14 +1849,26 @@ mod tests {
             vec![("a.wav", constant(0.5, 4_800))],
         );
         assert_eq!(peak(&render(&mut s, 64)), 0.0);
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 60, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         let out = render(&mut s, 64);
         // Centre pan keeps the level; velocity 127 is full.
         let want = 0.5 * volume7();
         assert!((out[0] - want).abs() < 0.02, "{} {want}", out[0]);
         assert!((out[40] - want).abs() < 1e-3, "{}", out[40]);
         // Another key plays nothing.
-        s.note_on(&note(2, 61, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(2, 61, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         assert_eq!(s.sounding(), 1);
     }
 
@@ -1824,14 +1880,26 @@ mod tests {
             "<region> sample=a.wav pitch_keycenter=69",
             vec![("a.wav", sine(44_100, 440.0, 1.0))],
         );
-        s.note_on(&note(1, 81, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 81, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         let out = render(&mut s, RATE as usize / 4);
         let f = hz(&out[480..]);
         assert!((f - 880.0).abs() < 5.0, "{f}");
         // The timeline's bend moves it: two semitones down, 784 Hz.
         s.stop();
         render(&mut s, 480);
-        s.note_on(&note(2, 81, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(2, 81, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         s.update(&[], 0.0, 0.0);
         for v in s.voices.iter_mut().filter(|v| v.active) {
             v.moving = -200.0;
@@ -1857,7 +1925,13 @@ mod tests {
         for (i, v) in [127u8, 127, 127, 40].into_iter().enumerate() {
             s.stop();
             render(&mut s, 480);
-            s.note_on(&note(i as u32, 60, v, 0), &[], f64::INFINITY, None);
+            s.note_on(
+                &note(i as u32, 60, v, 0),
+                &[],
+                f64::INFINITY,
+                None,
+                Strike::AS_RECORDED,
+            );
             let out = render(&mut s, 64);
             let gain = volume7() * (f32::from(v) / 127.0).powi(2);
             levels.push(((out[32] / gain) * 10.0).round() / 10.0);
@@ -1879,7 +1953,13 @@ mod tests {
         let level = |s: &mut Sampler, id| {
             s.stop();
             render(s, 480);
-            s.note_on(&note(id, 60, 127, 0), &[], f64::INFINITY, None);
+            s.note_on(
+                &note(id, 60, 127, 0),
+                &[],
+                f64::INFINITY,
+                None,
+                Strike::AS_RECORDED,
+            );
             let out = render(s, 64);
             ((out[32] / volume7()) * 10.0).round() / 10.0
         };
@@ -1887,7 +1967,13 @@ mod tests {
         // The switch key sounds nothing, and switches.
         s.stop();
         render(&mut s, 480);
-        s.note_on(&note(2, 38, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(2, 38, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         assert_eq!(s.sounding(), 0);
         assert_eq!(level(&mut s, 3), 0.6);
     }
@@ -1904,7 +1990,13 @@ mod tests {
         let pitch_of = |s: &mut Sampler, id, key| {
             s.stop();
             render(s, 480);
-            s.note_on(&note(id, key, 127, 1), &[], f64::INFINITY, None);
+            s.note_on(
+                &note(id, key, 127, 1),
+                &[],
+                f64::INFINITY,
+                None,
+                Strike::AS_RECORDED,
+            );
             s.update(&[], 0.0, 0.0);
             let out = render(s, RATE as usize / 2);
             (s.sounding(), hz(&out[480..]))
@@ -1933,9 +2025,21 @@ mod tests {
                 ("closed.wav", constant(0.0001, 48_000)),
             ],
         );
-        s.note_on(&note(1, 46, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 46, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         render(&mut s, 480);
-        s.note_on(&note(2, 42, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(2, 42, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         let out = render(&mut s, 960);
         // Gone within off_time's 6 ms (288 frames).
         assert!(peak(&out[300..]) < 0.01, "{}", peak(&out[300..]));
@@ -1954,7 +2058,13 @@ mod tests {
                     ("rel.wav", constant(0.5, 48_000)),
                 ],
             );
-            s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
+            s.note_on(
+                &note(1, 60, 127, 0),
+                &[],
+                f64::INFINITY,
+                None,
+                Strike::AS_RECORDED,
+            );
             render(&mut s, held);
             assert_eq!(peak(&render(&mut s, 64)), 0.0);
             s.note_off(1, &[]);
@@ -1974,7 +2084,13 @@ mod tests {
             "<region> sample=a.wav key=60 loop_mode=loop_continuous ampeg_release=0.05",
             vec![("a.wav", constant(0.5, 100))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 60, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         let held = render(&mut s, 4_800);
         assert!(held[4_000] > 0.25, "{}", held[4_000]);
         s.note_off(1, &[]);
@@ -1987,7 +2103,13 @@ mod tests {
             "<region> sample=a.wav key=60",
             vec![("a.wav", constant(0.5, 100))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 60, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         let out = render(&mut s, 400);
         assert!(peak(&out[200..]) < 1e-6);
         // A one-shot ignores the note's end.
@@ -1995,7 +2117,13 @@ mod tests {
             "<region> sample=a.wav key=60 loop_mode=one_shot",
             vec![("a.wav", constant(0.5, 4_800))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 60, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         render(&mut s, 64);
         s.note_off(1, &[]);
         let out = render(&mut s, 2_000);
@@ -2008,10 +2136,22 @@ mod tests {
             "<region> sample=a.wav key=60 ampeg_release=2",
             vec![("a.wav", constant(0.5, 48_000))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 60, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         render(&mut s, 480);
         s.stop();
-        s.note_on(&note(2, 60, 127, 0), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(2, 60, 127, 0),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         let out = render(&mut s, 480);
         // Old and new together for 2.5 ms (120 frames), then the new alone.
         assert!((out[200] - 0.5 * volume7()).abs() < 1e-3, "{}", out[200]);
@@ -2023,10 +2163,28 @@ mod tests {
             "<region> sample=a.wav lokey=40 hikey=80 ampeg_release=0.01",
             vec![("a.wav", constant(0.5, 48_000))],
         );
-        s.note_on(&note(1, 60, 127, 1), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(1, 60, 127, 1),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         s.end_string(1, &[]);
-        s.note_on(&note(2, 62, 127, 1), &[], f64::INFINITY, None);
-        s.note_on(&note(3, 64, 127, 2), &[], f64::INFINITY, None);
+        s.note_on(
+            &note(2, 62, 127, 1),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
+        s.note_on(
+            &note(3, 64, 127, 2),
+            &[],
+            f64::INFINITY,
+            None,
+            Strike::AS_RECORDED,
+        );
         render(&mut s, 4_800);
         assert_eq!(s.sounding(), 2);
     }

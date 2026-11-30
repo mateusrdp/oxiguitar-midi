@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Notes sound as they are struck** (mateusrdp/oxiguitar#364): down or up, with a pick or the fingers, landing on a ringing string or carrying on from another, as OxiGuitar says (what the score writes, and what the picking plugin works out). Fingers sound rounder on a set recorded with a pick (a gentle filter over the highs, a softer onset), a pick brighter on a set recorded with the fingers (the nylon guitar, the fingered bass). An upstroke is 1.5 dB softer and less sudden than a downstroke. The same stroke twice on a ringing string adds the tick of the pick landing on it; on to another string it is a touch smoother. A note OxiGuitar says nothing about plays as before. Needs OxiGuitar 0.26 (plugin interface 3.1).
+
 ### Changed
 
 - **Palm mutes sound palm-muted** (mateusrdp/oxiguitar#356): they played like ordinary notes cut short, so they neither chugged through a distorted amp nor thumped clean. A palm-muted note now keeps the pick's attack, then a filter closes over its upper harmonics within a few hundredths of a second, down to about six times the note's fundamental, and its level falls to silence in 0.69 s. It plays as hard as written (it was 10 % softer). This works with SoundFonts and SFZ sets alike, and on top of a set's own palm-mute articulation.
