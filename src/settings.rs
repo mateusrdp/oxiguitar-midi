@@ -270,8 +270,7 @@ struct Checked {
 /// that opens it, in the manifest.
 pub(crate) const DIALOG: &str = "sound-sets";
 
-/// The Sound Sets dialog, the tool that opens it, and the track section
-/// (`track.rs`), which share the sets found.
+/// The Sound Sets dialog and the tool that opens it.
 #[derive(Debug)]
 pub(crate) struct Window {
     pub(crate) host: Host,
@@ -283,9 +282,6 @@ pub(crate) struct Window {
     /// While the dialog is open and something was picked: the settings as
     /// the dialog has them, which OK writes.
     draft: Mutex<Option<Map<String, Value>>>,
-    /// The track the Track tab's section Sound shows: its settings for
-    /// this plugin, as the Track tab holds them.
-    pub(crate) section: Mutex<Map<String, Value>>,
 }
 
 impl Window {
@@ -295,7 +291,6 @@ impl Window {
             checked: Mutex::new(Vec::new()),
             listed: Mutex::new(None),
             draft: Mutex::new(None),
-            section: Mutex::new(Map::new()),
         }
     }
 

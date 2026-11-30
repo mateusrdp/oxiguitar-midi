@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Removed
+
+- **The Track tab's Sound section** (mateusrdp/oxiguitar#353): every track plays the Sound Sets dialog's row for its instrument, and changing the instrument gives it another sound, in as many clicks. A pick that 0.6 saved with a track is no longer read.
+
 ## [0.6.1] - 2026-11-29
 
 ### Changed

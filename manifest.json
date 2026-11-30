@@ -16,7 +16,6 @@
   "folders": ["soundfonts"],
   "ui": "ui/midi.slint",
   "views": [
-    { "id": "sound-sets", "component": "SoundSetsWindow", "place": "window" },
-    { "id": "sound", "component": "SoundSection", "place": "track", "title": "Sound" }
+    { "id": "sound-sets", "component": "SoundSetsWindow", "place": "window" }
   ]
 }
