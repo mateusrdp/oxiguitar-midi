@@ -1,7 +1,7 @@
 [package]
 name = "oxiguitar-midi-plugin"
 description = "The OxiGuitar MIDI plugin: plays every track with a SoundFont, DLS or SFZ sound set, the user's or the system's."
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 # Rust from rustup, raised only when something needs it (CONTRIBUTING.md).
 rust-version = "1.99"
@@ -21,12 +21,10 @@ oxp = []
 
 [dependencies]
 # The SDK, from OxiGuitar's repository at the tag of the release this is
-# built for. Interface 1.9 (the Sound Sets dialog's tool, which doesn't
-# edit the score) is on OxiGuitar's develop until its release is tagged:
-# until then, the commit of mateusrdp/oxiguitar#306. Nothing of
-# OxiGuitar's is on crates.io.
-# Now at v0.25.0 (plugin interface 3.0, mateusrdp/oxiguitar#358).
-oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.25.0" }
+# built for. Nothing of OxiGuitar's is on crates.io. Interface 3.1 (how a
+# note is struck, mateusrdp/oxiguitar#364) is on OxiGuitar's develop until
+# its release is tagged: until then, the commit of that pull request.
+oxiguitar-plugin = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.26.0" }
 # SoundFont synthesis, used exactly as published. MIT, no dependencies.
 rustysynth = "1.3.8"
 # Ogg Vorbis, to decode SoundFont 3 sets' samples. MIT OR Apache-2.0.
@@ -38,8 +36,8 @@ claxon = "0.4.3"
 # The contract suite (tests/contract.rs) and the real-time checks
 # (tests/realtime.rs) run the built .oxp file through OxiGuitar's own plugin
 # host.
-oxiguitar-plugin-test = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.25.0" }
-oxiguitar-host = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.25.0" }
+oxiguitar-plugin-test = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.26.0" }
+oxiguitar-host = { git = "https://github.com/mateusrdp/oxiguitar", tag = "v0.26.0" }
 serde_json = "1"
 
 # Plugins deny `unsafe` rather than forbid it: `export_plugin!` allows it on

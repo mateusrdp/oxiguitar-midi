@@ -29,6 +29,10 @@
 //!   play on synthesisers of their own, whose sound goes through the
 //!   palm's filter: rustysynth mixes its channels and has no controller
 //!   for a filter. **Dead notes** end after 30 ms, much softer.
+//! - **How a note is struck** (`pluck.rs`): fingers or a pick against
+//!   what the set recorded, through the tone on a third pair of
+//!   synthesisers; an upstroke's level and onset, through expression on
+//!   its string's channel; a restrike's tick, added to the track.
 //! - **Harmonics** sound at the harmonic's pitch (the timeline's key);
 //!   natural, artificial and tapped ones on clean guitars play General
 //!   MIDI's Guitar Harmonics (program 31). **Slapped and popped** notes on
@@ -62,6 +66,7 @@ use oxiguitar_plugin::{Error, ErrorKind, Renderer};
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 
 use crate::palm::{self, Mute};
+use crate::pluck::{self, Calibration, Pluck, Strike, Tick, Tone, ToneFilter};
 use crate::sfz::maps::Map;
 use crate::sfz::sampler::Sampler;
 
@@ -129,6 +134,17 @@ mod midi {
     pub(super) const BEND_CENTRE: i32 = 8192;
 }
 
+/// A track's layers of synthesisers, by index: the open strings', the
+/// palm-muted ones' (heard through the palm), and the ones struck otherwise
+/// than the set recorded them (heard through the tone, `pluck.rs`): rustysynth
+/// mixes its channels and has no controller for a filter.
+mod layer {
+    pub(super) const OPEN: usize = 0;
+    pub(super) const MUTED: usize = 1;
+    pub(super) const TONED: usize = 2;
+    pub(super) const COUNT: usize = 3;
+}
+
 /// General MIDI programs the effects switch to.
 mod program {
     pub(super) const GUITAR_HARMONICS: u8 = 31;
@@ -144,8 +160,9 @@ struct Sounding {
     id: u32,
     track: u16,
     channel: u8,
-    /// On the muted synthesiser (a palm mute, or a note carrying one on).
-    muted: bool,
+    /// Its layer of synthesisers ([`layer`]): the muted one for a palm mute
+    /// or a note carrying one on.
+    layer: usize,
     key: u8,
     /// Its end came, but a note not picked on its string takes it over in
     /// the same call.
@@ -167,6 +184,8 @@ struct Voice {
     /// When the palm mute it is (or carries on) started: its level falls
     /// from there.
     damped: Option<f64>,
+    /// How it was struck: its onset rises from its note's start.
+    strike: Strike,
 }
 
 /// A channel's state on the playing synthesiser.
@@ -193,11 +212,10 @@ impl Channel {
 
 /// One track's synthesisers and how it maps strings to channels.
 struct Track {
-    /// Two pairs: the open strings' and the muted ones' (palm mutes, heard
-    /// through `palm`), the same channels and controllers on both. In each
-    /// pair, `live` plays and the other fades out what sounded when
+    /// A pair for each [`layer`], the same channels and controllers on all.
+    /// In each pair, `live` plays and the other fades out what sounded when
     /// everything last stopped at once.
-    synths: [[Synthesizer; 2]; 2],
+    synths: [[Synthesizer; 2]; layer::COUNT],
     live: usize,
     /// Frames left of the other synthesiser's fade.
     fading: usize,
@@ -213,15 +231,20 @@ struct Track {
     /// The palm on the muted pair: the last palm mute's, so a chord's
     /// lowest note keeps its body.
     palm: Mute,
-    /// The muted pair has played: it renders from then on, and a track
-    /// without palm mutes costs nothing more.
-    muted: bool,
+    /// The tone on the toned pair: the fingers' on a set recorded with a
+    /// plectrum, the plectrum's on one recorded with the fingers.
+    tone: ToneFilter,
+    /// The pick landing on its ringing string.
+    tick: Tick,
+    /// Which layers have played: a layer renders from then on, and a track
+    /// that never uses one costs nothing more.
+    heard: [bool; layer::COUNT],
 }
 
 impl Track {
-    /// The live synthesiser of the open or the muted pair.
-    fn synth(&mut self, muted: bool) -> &mut Synthesizer {
-        &mut self.synths[usize::from(muted)][self.live]
+    /// The live synthesiser of a [`layer`].
+    fn synth(&mut self, layer: usize) -> &mut Synthesizer {
+        &mut self.synths[layer][self.live]
     }
 
     /// Sends a MIDI message to both pairs' live synthesisers, so a note
@@ -282,43 +305,57 @@ impl Track {
         }
     }
 
-    /// Adds the next frames (at most `BLOCK`) of both pairs into `out_l`
-    /// and `out_r`, the muted pair's through the palm; a fade, if one is
+    /// Adds the next frames (at most `BLOCK`) of the layers that have
+    /// played into `out_l` and `out_r`, the muted pair's through the palm and
+    /// the toned pair's through the tone, then any tick; a fade, if one is
     /// going, falls over `fade` frames; `rate` frames a second.
     fn render(&mut self, out_l: &mut [f32], out_r: &mut [f32], fade: usize, rate: f32) {
         let n = out_l.len().min(out_r.len()).min(BLOCK);
         let other = 1 - self.live;
         // Scratch on the stack: a block is 8 frames.
         let (mut l, mut r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
-        let (mut muted_l, mut muted_r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
-        let pairs = if self.muted { 2 } else { 1 };
-        for (p, pair) in self.synths[..pairs].iter_mut().enumerate() {
-            let (into_l, into_r): (&mut [f32], &mut [f32]) = if p == 0 {
-                (&mut out_l[..n], &mut out_r[..n])
-            } else {
-                (&mut muted_l[..n], &mut muted_r[..n])
-            };
+        for (index, pair) in self.synths.iter_mut().enumerate() {
+            if !self.heard[index] {
+                continue;
+            }
+            let (mut sum_l, mut sum_r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
             pair[self.live].render(&mut l[..n], &mut r[..n]);
             for i in 0..n {
-                into_l[i] += l[i];
-                into_r[i] += r[i];
+                sum_l[i] += l[i];
+                sum_r[i] += r[i];
             }
             if self.fading > 0 {
                 pair[other].render(&mut l[..n], &mut r[..n]);
                 for i in 0..n {
                     let gain = self.fading.saturating_sub(i) as f32 / fade as f32;
-                    into_l[i] += l[i] * gain;
-                    into_r[i] += r[i] * gain;
+                    sum_l[i] += l[i] * gain;
+                    sum_r[i] += r[i] * gain;
+                }
+            }
+            match index {
+                layer::MUTED => {
+                    self.palm.advance(n, rate);
+                    for i in 0..n {
+                        out_l[i] += self.palm.run(0, sum_l[i]);
+                        out_r[i] += self.palm.run(1, sum_r[i]);
+                    }
+                }
+                layer::TONED => {
+                    for i in 0..n {
+                        out_l[i] += self.tone.run(0, sum_l[i]);
+                        out_r[i] += self.tone.run(1, sum_r[i]);
+                    }
+                }
+                _ => {
+                    for i in 0..n {
+                        out_l[i] += sum_l[i];
+                        out_r[i] += sum_r[i];
+                    }
                 }
             }
         }
-        if self.muted {
-            self.palm.advance(n, rate);
-            for i in 0..n {
-                out_l[i] += self.palm.run(0, muted_l[i]);
-                out_r[i] += self.palm.run(1, muted_r[i]);
-            }
-        }
+        self.tick.listen(&out_l[..n], &out_r[..n]);
+        self.tick.add(&mut out_l[..n], &mut out_r[..n]);
         if self.fading > 0 {
             self.fading = self.fading.saturating_sub(n);
             if self.fading == 0 {
@@ -370,12 +407,14 @@ pub(crate) fn run<'a>(pitch: &'a [PitchPoint], note: &RtNote) -> &'a [PitchPoint
 }
 
 /// A note's level at `t`: a swell rises from −60 dB to full over the note,
-/// a fade out falls from full to −60 dB over its second half, and a palm
-/// mute started at `damped` falls from there; full otherwise. As
-/// expression, whose square rustysynth applies.
-fn expression(note: &RtNote, t: f64, damped: Option<f64>) -> i32 {
+/// a fade out falls from full to −60 dB over its second half, a palm
+/// mute started at `damped` falls from there, and its onset rises as it
+/// was struck; full otherwise. As expression, whose square rustysynth
+/// applies.
+fn expression(note: &RtNote, t: f64, damped: Option<f64>, strike: &Strike) -> i32 {
     let len = (note.end - note.start).max(1e-6);
     let mut level = damped.map_or(1.0, |start| palm::level(t - start));
+    level *= f64::from(strike.gain) * strike.onset(t - note.start);
     if note.flags & flags::FADE_IN != 0 {
         let p = ((t - note.start) / len).clamp(0.0, 1.0);
         level *= FADE_FLOOR.powf(1.0 - p);
@@ -404,6 +443,10 @@ enum Part {
         strings: bool,
         /// What OxiGuitar knows of the set: its articulations, its drums.
         map: Option<&'static Map>,
+        /// The track's program: what the set was recorded struck with.
+        program: u8,
+        /// The pick landing on its ringing string.
+        tick: Box<Tick>,
     },
 }
 
@@ -442,6 +485,7 @@ fn sampler_note_on(
     map: Option<&Map>,
     note: &RtNote,
     pitch: &[PitchPoint],
+    pluck: Pluck,
 ) {
     let mut n = *note;
     if let Some(map) = map {
@@ -491,7 +535,17 @@ fn sampler_note_on(
     // it, so its level falls only where the set has none.
     let mute =
         (what == Asked::PalmMute).then(|| Mute::new(f64::from(note.key), articulation.is_none()));
-    sampler.note_on(&n, pitch, cut, mute);
+    sampler.note_on(&n, pitch, cut, mute, pluck);
+}
+
+/// How `note` is struck on a track of `program`, by `c`'s numbers: a note
+/// not picked (hammered, tapped, slapped) is no stroke.
+fn struck(note: &RtNote, program: u8, c: &Calibration) -> Strike {
+    if note.attack == attack::PICKED {
+        Strike::of(note, program, c)
+    } else {
+        Strike::AS_RECORDED
+    }
 }
 
 /// A prepared instrument.
@@ -503,6 +557,8 @@ pub(crate) struct Player {
     fade: usize,
     /// Frames a second.
     rate: f64,
+    /// The numbers notes are struck by.
+    calibration: Calibration,
 }
 
 impl std::fmt::Debug for Player {
@@ -541,7 +597,11 @@ impl Player {
     /// Gets ready to play `prepare.tracks`, each with its `sounds`:
     /// synthesisers at `prepare.rate`, set to each track's program, or an
     /// SFZ instrument's sampler.
-    pub(crate) fn new(prepare: &Prepare, sounds: &[Sound]) -> Result<Player, Error> {
+    pub(crate) fn new(
+        prepare: &Prepare,
+        sounds: &[Sound],
+        calibration: Calibration,
+    ) -> Result<Player, Error> {
         let mut settings = SynthesizerSettings::new(prepare.rate as i32);
         settings.block_size = BLOCK;
         settings.maximum_polyphony = POLYPHONY;
@@ -557,7 +617,12 @@ impl Player {
             .zip(sounds)
             .enumerate()
             .map(|(i, (t, sound))| match sound {
-                Sound::Font(font) => Ok(Part::Synth(Box::new(track(t, font, &settings)?))),
+                Sound::Font(font) => Ok(Part::Synth(Box::new(track(
+                    t,
+                    font,
+                    &settings,
+                    &calibration,
+                )?))),
                 Sound::Sfz(sfz) => {
                     let strings = !t.percussion && !t.tuning.is_empty();
                     // Each track's own random numbers, the same on every
@@ -568,6 +633,8 @@ impl Player {
                         0x9E37_79B9_7F4A_7C15 ^ (i as u64 + 1),
                     );
                     Ok(Part::Sampler {
+                        program: t.program.min(127),
+                        tick: Box::new(Tick::new(f64::from(prepare.rate.max(1)), &calibration)),
                         map: crate::sfz::maps::for_instrument(&sfz.instrument.path),
                         sampler: Box::new(if strings {
                             sampler.for_strings()
@@ -584,6 +651,7 @@ impl Player {
             sounding: [None; NOTES],
             fade: (prepare.rate / FADE_PER_SECOND).max(1) as usize,
             rate: f64::from(prepare.rate.max(1)),
+            calibration,
         })
     }
 
@@ -594,8 +662,15 @@ impl Player {
                 sampler,
                 strings,
                 map,
+                program,
+                tick,
             }) => {
-                sampler_note_on(sampler, *strings, *map, note, pitch);
+                let strike = struck(note, *program, &self.calibration);
+                if strike.tick > 0.0 {
+                    tick.strike(note.key, strike.tick);
+                }
+                let pluck = Pluck::new(strike, self.rate as f32, &self.calibration);
+                sampler_note_on(sampler, *strings, *map, note, pitch, pluck);
                 return;
             }
             None => return,
@@ -603,6 +678,14 @@ impl Player {
         let channel = track.channel_of(note);
         let on_string = !track.strings.is_empty() && note.string > 0;
         let muted = note.sound == sound::PALM_MUTE;
+        let strike = struck(note, track.program, &self.calibration);
+        let layer = if muted {
+            layer::MUTED
+        } else if strike.tone != Tone::Set {
+            layer::TONED
+        } else {
+            layer::OPEN
+        };
         let cut = match note.sound {
             sound::PALM_MUTE => note.start + palm::LENGTH,
             sound::DEAD => note.start + DEAD.0,
@@ -628,6 +711,7 @@ impl Player {
                         Some((cut, start)) => (cut, Some(start)),
                         None => (cut, damped),
                     };
+                    // Not struck: no onset of its own.
                     c.voice = Some(Voice {
                         note: *note,
                         offset,
@@ -635,6 +719,7 @@ impl Player {
                         vibrating,
                         cut,
                         damped,
+                        strike: Strike::AS_RECORDED,
                     });
                     return;
                 }
@@ -648,7 +733,7 @@ impl Player {
                     && old.channel == channel
                 {
                     track
-                        .synth(old.muted)
+                        .synth(old.layer)
                         .note_off(i32::from(channel), i32::from(old.key));
                     *s = None;
                 }
@@ -665,7 +750,7 @@ impl Player {
             track.set_program(channel, program);
             // The channel's pitch and level as the note starts.
             track.send_bend(channel, cents_at(run(pitch, note), note.start));
-            track.send_expression(channel, expression(note, note.start, damped));
+            track.send_expression(channel, expression(note, note.start, damped, &strike));
             track.channels[usize::from(channel)].voice = Some(Voice {
                 note: *note,
                 offset: 0.0,
@@ -673,6 +758,7 @@ impl Player {
                 vibrating: 0.0,
                 cut,
                 damped,
+                strike,
             });
         }
         if muted {
@@ -682,20 +768,23 @@ impl Player {
                 .sounding
                 .iter()
                 .flatten()
-                .filter(|s| s.track == note.track as u16 && s.muted)
+                .filter(|s| s.track == note.track as u16 && s.layer == layer::MUTED)
                 .map(|s| s.key)
                 .fold(note.key, u8::min);
             track.palm.strike(f64::from(lowest));
-            track.muted = true;
         }
+        if strike.tick > 0.0 {
+            track.tick.strike(note.key, strike.tick);
+        }
+        track.heard[layer] = true;
         track
-            .synth(muted)
+            .synth(layer)
             .note_on(i32::from(channel), i32::from(note.key), velocity);
         let sounding = Sounding {
             id: note.id,
             track: note.track as u16,
             channel,
-            muted,
+            layer,
             key: note.key,
             held: false,
         };
@@ -713,7 +802,7 @@ impl Player {
         let shared = self.sounding.iter().flatten().any(|s| {
             s.track == ending.track
                 && s.channel == ending.channel
-                && s.muted == ending.muted
+                && s.layer == ending.layer
                 && s.key == ending.key
         });
         if let Some(Part::Synth(track)) = self.tracks.get_mut(usize::from(ending.track)) {
@@ -723,7 +812,7 @@ impl Player {
             }
             if !shared {
                 track
-                    .synth(ending.muted)
+                    .synth(ending.layer)
                     .note_off(i32::from(ending.channel), i32::from(ending.key));
             }
         }
@@ -809,7 +898,7 @@ impl Player {
                 }
                 if let Part::Synth(track) = &mut self.tracks[ti] {
                     track.send_bend(c, cents);
-                    track.send_expression(c, expression(&v.note, t, v.damped));
+                    track.send_expression(c, expression(&v.note, t, v.damped, &v.strike));
                     track.channels[usize::from(c)].voice = Some(v);
                 }
             }
@@ -823,12 +912,17 @@ fn track(
     t: &PreparedTrack,
     font: &Arc<SoundFont>,
     settings: &SynthesizerSettings,
+    calibration: &Calibration,
 ) -> Result<Track, Error> {
     let synth = || {
         Synthesizer::new(font, settings)
             .map_err(|e| Error::new(ErrorKind::Failed, format!("the synthesiser: {e}")))
     };
-    let mut synths = [[synth()?, synth()?], [synth()?, synth()?]];
+    let mut synths = [
+        [synth()?, synth()?],
+        [synth()?, synth()?],
+        [synth()?, synth()?],
+    ];
     let (strings, channel) = if t.percussion {
         (Vec::new(), DRUM_CHANNEL)
     } else if t.tuning.is_empty() {
@@ -871,7 +965,17 @@ fn track(
             f64::from(t.tuning.iter().copied().min().unwrap_or(40)),
             false,
         ),
-        muted: false,
+        tone: ToneFilter::new(
+            if pluck::recorded_with_fingers(program) {
+                Tone::Plectrum
+            } else {
+                Tone::Flesh
+            },
+            settings.sample_rate as f32,
+            calibration,
+        ),
+        tick: Tick::new(f64::from(settings.sample_rate), calibration),
+        heard: [true, false, false],
     })
 }
 
@@ -913,7 +1017,11 @@ impl Renderer for Player {
                 let (out_l, out_r) = (&mut out_l[f..f + n], &mut out_r[f..f + n]);
                 match part {
                     Part::Synth(t) => t.render(out_l, out_r, fade, rate),
-                    Part::Sampler { sampler, .. } => sampler.render(out_l, out_r),
+                    Part::Sampler { sampler, tick, .. } => {
+                        sampler.render(out_l, out_r);
+                        tick.listen(out_l, out_r);
+                        tick.add(out_l, out_r);
+                    }
                 }
             }
             f += n;
@@ -1034,7 +1142,7 @@ mod tests {
         t: PreparedTrack,
         sound: Sound,
     ) -> (Vec<f32>, Player) {
-        let mut p = Player::new(&prepare(vec![t]), &[sound]).unwrap();
+        let mut p = Player::new(&prepare(vec![t]), &[sound], Calibration::default()).unwrap();
         let step = 1.0 / 48_000.0;
         let total = (seconds * 48_000.0) as usize;
         let mut out = Vec::with_capacity(total);
@@ -1185,11 +1293,88 @@ mod tests {
     }
 
     #[test]
-    fn a_track_without_palm_mutes_never_renders_its_muted_pair() {
+    fn a_track_without_palm_mutes_or_other_strokes_renders_only_its_open_pair() {
         let mut a = note(1, 1, 69);
         a.end = 0.5;
         let (_, p) = play(&[(0.0, on(a)), (0.5, off(a))], &[], 0.6, 29);
-        assert!(!p.synth(0).muted);
+        assert_eq!(p.synth(0).heard, [true, false, false]);
+        // Picked down and up with a plectrum, as a steel set was recorded:
+        // still the open pair alone.
+        a.flags = flags::UPSTROKE;
+        let (_, p) = play(&[(0.0, on(a)), (0.5, off(a))], &[], 0.6, 29);
+        assert_eq!(p.synth(0).heard, [true, false, false]);
+    }
+
+    /// The sum of squares of `sound` from `from` to `to` seconds.
+    fn energy(sound: &[f32], from: f64, to: f64) -> f32 {
+        sound[(from * 48_000.0) as usize..(to * 48_000.0) as usize]
+            .iter()
+            .map(|v| v * v)
+            .sum()
+    }
+
+    #[test]
+    fn an_upstroke_starts_softer_than_a_downstroke() {
+        let render = |stroke: u16| {
+            let mut a = note(1, 1, 69);
+            a.end = 0.5;
+            a.flags = stroke;
+            play(&[(0.0, on(a))], &[], 0.3, 29).0
+        };
+        let (down, up) = (render(flags::DOWNSTROKE), render(flags::UPSTROKE));
+        // A downstroke is the set's own note.
+        assert_eq!(down, render(0));
+        // About 1.5 dB down once sounding, and slower out of the start.
+        let ratio = peak(&up, 0.1, 0.2) / peak(&down, 0.1, 0.2);
+        assert!((0.78..0.9).contains(&ratio), "{ratio}");
+        let start = energy(&up, 0.0, 0.001) / energy(&down, 0.0, 0.001);
+        assert!(start < 0.5 * ratio * ratio, "{start}");
+    }
+
+    #[test]
+    fn fingers_play_on_a_toned_layer_where_the_set_was_picked() {
+        let fingered = |program: u8, finger: u8| {
+            let mut a = note(1, 1, 69);
+            a.end = 0.5;
+            a.flags = flags::with_finger(flags::UPSTROKE, Some(finger));
+            play(&[(0.0, on(a))], &[], 0.1, program).1
+        };
+        // A steel guitar's set was picked: a finger sounds through flesh's
+        // tone. A nylon guitar's was fingered: as recorded.
+        assert_eq!(fingered(25, 1).synth(0).heard, [true, false, true]);
+        assert_eq!(fingered(24, 1).synth(0).heard, [true, false, false]);
+        // A plectrum on the nylon guitar: through the plectrum's tone.
+        let mut a = note(1, 1, 69);
+        a.end = 0.5;
+        a.flags = flags::DOWNSTROKE;
+        let (_, p) = play(&[(0.0, on(a))], &[], 0.1, 24);
+        assert_eq!(p.synth(0).heard, [true, false, true]);
+    }
+
+    #[test]
+    fn a_restrike_ticks_as_the_pick_lands_on_the_ringing_string() {
+        let render = |again: u16| {
+            let mut a = note(1, 1, 69);
+            a.end = 0.25;
+            a.flags = flags::DOWNSTROKE;
+            let mut b = note(2, 1, 69);
+            b.start = 0.25;
+            b.end = 0.5;
+            b.flags = flags::DOWNSTROKE | again;
+            play(&[(0.0, on(a)), (0.25, off(a)), (0.25, on(b))], &[], 0.4, 29).0
+        };
+        let (plain, restruck) = (render(0), render(flags::RESTRIKE));
+        // Before it, the same; at it, a tick about 12 dB under what rang,
+        // gone within 5 ms.
+        assert_eq!(plain[..12_000], restruck[..12_000]);
+        let tick: Vec<f32> = plain.iter().zip(&restruck).map(|(a, b)| b - a).collect();
+        let ratio = peak(&tick, 0.25, 0.255) / peak(&plain, 0.2, 0.25);
+        assert!((0.12..0.4).contains(&ratio), "{ratio}");
+        assert_eq!(peak(&tick, 0.256, 0.4), 0.0);
+        // A glide is a little softer than the stroke, with no tick.
+        let glided = render(flags::GLIDE);
+        assert!(peak(&glided, 0.3, 0.4) < peak(&plain, 0.3, 0.4));
+        assert!(highs(&glided, 0.25, 0.252) <= highs(&plain, 0.25, 0.252));
     }
 
     #[test]
@@ -1279,7 +1464,12 @@ mod tests {
 
     #[test]
     fn a_note_sounds_within_the_resolution_and_stops_after_its_release() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         assert!(render(&mut p, &[], 64).iter().all(|v| *v == 0.0));
         let a = note(1, 1, 64);
         let l = render(&mut p, &[on(a)], 64);
@@ -1296,7 +1486,12 @@ mod tests {
 
     #[test]
     fn a_new_note_on_a_string_ends_the_one_before() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         let (a, b) = (note(1, 2, 60), note(2, 2, 62));
         let _ = render(&mut p, &[on(a)], 64);
         let _ = render(&mut p, &[on(b)], 64);
@@ -1309,7 +1504,12 @@ mod tests {
 
     #[test]
     fn stopping_fades_out_at_once_and_the_next_notes_start_at_full_level() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         let a = note(1, 1, 64);
         let _ = render(&mut p, &[on(a)], 256);
         let full = render(&mut p, &[], 256);
@@ -1339,7 +1539,12 @@ mod tests {
 
     #[test]
     fn notes_on_other_strings_ring_together() {
-        let mut p = Player::new(&prepare(vec![guitar()]), &[Sound::Font(font())]).unwrap();
+        let mut p = Player::new(
+            &prepare(vec![guitar()]),
+            &[Sound::Font(font())],
+            Calibration::default(),
+        )
+        .unwrap();
         let _ = render(&mut p, &[on(note(1, 1, 64)), on(note(2, 2, 59))], 64);
         assert_eq!(p.sounding.iter().flatten().count(), 2);
     }
@@ -1352,6 +1557,7 @@ mod tests {
         let mut p = Player::new(
             &prepare(vec![guitar(), bass]),
             &[Sound::Font(font()), Sound::Font(font())],
+            Calibration::default(),
         )
         .unwrap();
         let mut n = note(1, 1, 40);
@@ -1492,6 +1698,43 @@ mod tests {
         let ratio = highs(&muted, 0.1, 0.2) / highs(&open, 0.1, 0.2);
         assert!(ratio < 0.02, "{ratio}");
         assert!(peak(&muted, 0.1, 0.2) > 0.0);
+    }
+
+    #[test]
+    fn an_sfz_note_is_struck_as_its_flags_say() {
+        // Noise on a steel guitar's set: fingers darker than the pick it
+        // was recorded with, an upstroke softer, a restrike ticking.
+        let render = |first: u16, second: u16| {
+            let mut a = note(1, 1, 64);
+            a.end = 0.2;
+            a.flags = first;
+            let mut b = note(2, 1, 64);
+            b.start = 0.2;
+            b.end = 0.4;
+            b.flags = second;
+            let set = sfz(
+                "/s/guitar.sfz",
+                "<region> sample=*noise lokey=30 hikey=100 ampeg_release=0.001",
+                vec![],
+            );
+            let mut t = guitar();
+            t.program = 25;
+            let script = [(0.0, on(a)), (0.2, off(a)), (0.2, on(b))];
+            play_with(&script, &[], 0.3, t, set).0
+        };
+        let down = flags::DOWNSTROKE;
+        let picked = render(down, down);
+        let fingered = render(flags::with_finger(flags::UPSTROKE, Some(1)), down);
+        let ratio = highs(&fingered, 0.1, 0.2) / highs(&picked, 0.1, 0.2);
+        assert!(ratio < 0.6, "{ratio}");
+        let up = render(flags::UPSTROKE, down);
+        let ratio = peak(&up, 0.1, 0.2) / peak(&picked, 0.1, 0.2);
+        assert!((0.7..0.95).contains(&ratio), "{ratio}");
+        // A restrike: a tick on top, gone within 5 ms.
+        let restruck = render(down, down | flags::RESTRIKE);
+        let tick: Vec<f32> = picked.iter().zip(&restruck).map(|(a, b)| b - a).collect();
+        assert!(peak(&tick, 0.2, 0.205) > 0.05 * peak(&picked, 0.1, 0.2));
+        assert_eq!(peak(&tick, 0.206, 0.3), 0.0);
     }
 
     #[test]

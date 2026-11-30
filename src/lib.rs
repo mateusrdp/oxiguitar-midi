@@ -42,6 +42,7 @@ pub(crate) mod info;
 pub(crate) mod links;
 pub(crate) mod palm;
 pub(crate) mod play;
+pub(crate) mod pluck;
 pub(crate) mod riff;
 pub(crate) mod sets;
 pub(crate) mod settings;
@@ -99,6 +100,11 @@ impl std::fmt::Debug for MidiPlugin {
 /// The name of the folder the plugin shares with the user (the manifest's
 /// `folders`), where sound sets go.
 pub(crate) const FOLDER: &str = "soundfonts";
+
+/// The picking plugin's service that tunes how each kind of stroke sounds
+/// (mateusrdp/oxiguitar-picking: Plugins > Picking…), and its method: a
+/// JSON object of numbers ([`pluck::Calibration::from_json`]).
+const PICKING_SOUND: (&str, &str) = ("picking-sound", "constants");
 
 /// The user's `soundfonts` folder, asked for by its name (OxiGuitar
 /// knows no folder's name).
@@ -462,7 +468,16 @@ impl Instrument for MidiPlugin {
         if settings::only_basic(&used) {
             self.advise_sets();
         }
-        Ok(Box::new(play::Player::new(prepare, &sounds)?))
+        // How each kind of stroke sounds, as the picking plugin's settings
+        // window tunes it; our defaults (the same numbers) without it.
+        let calibration = self
+            .host
+            .call_service(PICKING_SOUND.0, PICKING_SOUND.1, b"")
+            .map_or_else(
+                |_| pluck::Calibration::default(),
+                |b| pluck::Calibration::from_json(&b),
+            );
+        Ok(Box::new(play::Player::new(prepare, &sounds, calibration)?))
     }
 }
 
