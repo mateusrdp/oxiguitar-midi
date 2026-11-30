@@ -36,9 +36,11 @@ use oxiguitar_plugin::{
 };
 use rustysynth::SoundFont;
 
+pub(crate) mod biquad;
 pub(crate) mod dls;
 pub(crate) mod info;
 pub(crate) mod links;
+pub(crate) mod palm;
 pub(crate) mod play;
 pub(crate) mod riff;
 pub(crate) mod sets;

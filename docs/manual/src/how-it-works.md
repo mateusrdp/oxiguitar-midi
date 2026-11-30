@@ -11,6 +11,10 @@ Two engines do the work:
 
 Each string of a guitar track gets its own MIDI channel where the 16 channels allow, so a bend moves one string and not the whole chord.
 
+Most SFZ guitars are recorded in standard tuning, from low E up. When a guitar or bass note goes below (or above) what an SFZ set has, the plugin plays the set's nearest note retuned to it, so dropped and lowered tunings still sound. That differs from sfizz, which plays nothing there.
+
+Sound sets have no palm-muted samples, so the plugin damps the set's ordinary note itself, the way a palm on the strings does: the pick's click comes through, then a filter closes over the note's upper harmonics within a few hundredths of a second and the note fades to silence in under a second. Clean, that gives the percussive thump; through a distorted amp, the chug. SoundFont sets mix every string into one sound, so a track's palm mutes play on a synthesiser of their own whose sound goes through that filter.
+
 The plugin's **Sound Sets** dialog picks one set for each kind of track (clean, overdriven and distorted electric guitars, nylon and steel guitars, basses, drums, everything else). A track's **Sound** section can follow another row or use a set of its own. An `oxiguitar-set.json` file beside a set gives it a short name, a role, a licence and a credit.
 
 ## The strategy
