@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-30
+
 ### Changed
 
 - **Palm mutes sound palm-muted** (mateusrdp/oxiguitar#356): they played like ordinary notes cut short, so they neither chugged through a distorted amp nor thumped clean. A palm-muted note now keeps the pick's attack, then a filter closes over its upper harmonics within a few hundredths of a second, down to about six times the note's fundamental, and its level falls to silence in 0.69 s. It plays as hard as written (it was 10 % softer). This works with SoundFonts and SFZ sets alike, and on top of a set's own palm-mute articulation.
