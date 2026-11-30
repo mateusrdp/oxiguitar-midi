@@ -46,7 +46,6 @@ pub(crate) mod settings;
 pub(crate) mod sf2;
 pub(crate) mod sf3;
 pub(crate) mod sfz;
-pub(crate) mod track;
 
 /// The instrument's id in the manifest.
 pub const INSTRUMENT: &str = "soundfont";
@@ -84,8 +83,6 @@ pub struct MidiPlugin {
     loaded_sfz: Mutex<Vec<LoadedSfz>>,
     samples: sfz::Samples,
     window: settings::Window,
-    /// The sets tracks picked that weren't here, each said once.
-    missing: Mutex<Vec<PathBuf>>,
     /// Whether the footer has said there is no sound set at all (once, until
     /// a set is there again).
     told_no_sets: Mutex<bool>,
@@ -153,28 +150,6 @@ fn unplayable(path: &Path, e: impl std::fmt::Display) -> Error {
 }
 
 impl MidiPlugin {
-    /// A track picked a set that isn't here (a song from another
-    /// computer): it plays as Automatic, and the footer says so once.
-    fn say_missing(&self, settings: &str, track: &str) {
-        let track::Pick::Set(path) = track::Pick::of_text(settings) else {
-            return;
-        };
-        let Ok(mut said) = self.missing.lock() else {
-            return;
-        };
-        if said.contains(&path) {
-            return;
-        }
-        self.host.notify(
-            Level::Warning,
-            format!(
-                "{track}: its sound set {} isn't here; it plays the set its instrument's row picks",
-                path.display()
-            ),
-        );
-        said.push(path);
-    }
-
     /// The SFZ instrument `found` with its samples, loaded, or taken from
     /// those already loaded. Samples it can't read are said in the footer.
     fn load_sfz(&self, found: &sets::Found) -> Result<Arc<sfz::Loaded>, Error> {
@@ -342,7 +317,6 @@ impl Plugin for MidiPlugin {
             loaded: Mutex::default(),
             loaded_sfz: Mutex::default(),
             samples: sfz::Samples::default(),
-            missing: Mutex::default(),
             told_no_sets: Mutex::default(),
         })
     }
@@ -368,13 +342,11 @@ fn index(args: &[View], i: usize) -> Option<usize> {
     }
 }
 
-/// The plugin's views (`ui/midi.slint`): the Sound Sets window and the
-/// Track tab's section Sound.
+/// The plugin's view (`ui/midi.slint`): the Sound Sets window.
 impl Ui for MidiPlugin {
-    fn shown(&self, view: &str, track: Option<&TrackView>) -> Result<(), Error> {
+    fn shown(&self, view: &str, _track: Option<&TrackView>) -> Result<(), Error> {
         match view {
             settings::DIALOG => self.host.set_view(view, self.window.properties()),
-            track::SECTION => self.window.section_shown(track),
             _ => Ok(()),
         }
     }
@@ -394,10 +366,6 @@ impl Ui for MidiPlugin {
                 self.window.finish(callback == "ok")?;
                 self.host.close_view(view)
             }
-            (track::SECTION, "chosen") => match index(&args, 0) {
-                Some(i) => self.window.section_chosen(i),
-                None => Ok(()),
-            },
             _ => Ok(()),
         }
     }
@@ -436,16 +404,10 @@ impl Instrument for MidiPlugin {
         let mut sounds = Vec::with_capacity(prepare.tracks.len());
         let mut said: Vec<&std::path::Path> = Vec::new();
         for t in &prepare.tracks {
-            // The track's own pick (its section "Sound"), else its row.
-            let (pick, missing) = track::set_for(
-                &track::Pick::of_text(&t.settings),
-                settings::Role::of(t),
-                &found,
-                |role| settings::chosen(&picks, role, &found),
-            );
-            if missing {
-                self.say_missing(&t.settings, &t.info.name);
-            }
+            // The Sound Sets dialog's row for the track's instrument: a track
+            // gets another sound by changing its instrument (the Track tab's
+            // section Sound is gone, mateusrdp/oxiguitar#353).
+            let pick = settings::chosen(&picks, settings::Role::of(t), &found);
             // The pick, then every General MIDI set in order, until one
             // loads.
             let mut first_error = None;
@@ -529,11 +491,6 @@ mod ui_tests {
         for name in ["chosen", "better-sounds", "ok", "cancel"] {
             assert!(dialog.callbacks.iter().any(|p| p == name), "{name}");
         }
-        let section = component("SoundSection");
-        for (name, _) in window.section_properties(&Default::default()) {
-            assert!(section.properties.contains(&name), "{name}");
-        }
-        assert!(section.callbacks.iter().any(|p| p == "chosen"));
     }
 
     /// A pick in the window is a draft: Cancel forgets it, and the rows

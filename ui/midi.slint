@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mateus Rocha de Paula and the OxiGuitar contributors
 
-// The MIDI plugin's own UI (plugin interface 1.16): the Sound Sets window
-// (Plugins -> MIDI Sound Sets...) and the Track tab's section Sound. The
-// plugin sets every property (src/settings.rs, src/track.rs) and hears
-// each pick.
+// The MIDI plugin's own UI: the Sound Sets window (Plugins -> MIDI Sound
+// Sets...). The plugin sets every property (src/settings.rs) and hears each
+// pick. A track plays its instrument's row; it has no section of its own
+// (mateusrdp/oxiguitar#353).
 
 import { Button, ComboBox, Palette, ScrollView } from "std-widgets.slint";
 
@@ -107,33 +107,6 @@ export component SoundSetsWindow inherits Window {
                 text: "Cancel";
                 clicked => { root.cancel(); }
             }
-        }
-    }
-}
-
-export component SoundSection {
-    in property <[string]> options;
-    in-out property <int> picked;
-    callback chosen(int);
-
-    VerticalLayout {
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 8px;
-            Text {
-                text: "Sound";
-                vertical-alignment: center;
-            }
-            ComboBox {
-                model: root.options;
-                current-index <=> root.picked;
-                selected => { root.chosen(self.current-index); }
-            }
-        }
-        Text {
-            text: "The rows are those of Plugins → MIDI Sound Sets….";
-            wrap: word-wrap;
-            opacity: 0.7;
         }
     }
 }
