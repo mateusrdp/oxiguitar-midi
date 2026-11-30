@@ -45,6 +45,8 @@ use super::region::{
 };
 use super::sample::{Pcm, Sample};
 use super::sinc::{self, BEFORE, TAPS};
+use crate::biquad::{Biquad, Coefficients, Shape, coefficients};
+use crate::palm::Mute;
 
 /// The most voices a track sounds at once.
 pub(crate) const VOICES: usize = 256;
@@ -250,36 +252,6 @@ impl Envelope {
 // ---------------------------------------------------------------------
 // Filters
 
-/// A biquad's coefficients (RBJ's cookbook), normalised.
-#[derive(Clone, Copy, Debug, Default)]
-struct Coefficients {
-    b0: f32,
-    b1: f32,
-    b2: f32,
-    a1: f32,
-    a2: f32,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-struct Biquad {
-    x1: f32,
-    x2: f32,
-    y1: f32,
-    y2: f32,
-}
-
-impl Biquad {
-    #[inline]
-    fn run(&mut self, c: &Coefficients, x: f32) -> f32 {
-        let y = c.b0 * x + c.b1 * self.x1 + c.b2 * self.x2 - c.a1 * self.y1 - c.a2 * self.y2;
-        self.x2 = self.x1;
-        self.x1 = x;
-        self.y2 = self.y1;
-        self.y1 = y;
-        y
-    }
-}
-
 /// How many biquads in a row a filter is, and of which kind.
 fn stages_of(kind: FilterKind) -> (usize, Option<Shape>) {
     match kind {
@@ -295,64 +267,6 @@ fn stages_of(kind: FilterKind) -> (usize, Option<Shape>) {
         FilterKind::BandReject2 => (1, Some(Shape::BandReject)),
         // Shelves and peaks need a gain the recommended sets never give.
         FilterKind::LowShelf | FilterKind::HighShelf | FilterKind::Peak => (0, None),
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shape {
-    LowPass1,
-    HighPass1,
-    LowPass,
-    HighPass,
-    BandPass,
-    BandReject,
-}
-
-fn coefficients(shape: Shape, hz: f32, resonance_db: f32, rate: f32) -> Coefficients {
-    let hz = hz.clamp(10.0, rate * 0.49);
-    let w = std::f32::consts::TAU * hz / rate;
-    let (sin, cos) = w.sin_cos();
-    match shape {
-        Shape::LowPass1 | Shape::HighPass1 => {
-            // One pole, one zero (the bilinear transform).
-            let k = (w / 2.0).tan();
-            let n = 1.0 / (1.0 + k);
-            if shape == Shape::LowPass1 {
-                Coefficients {
-                    b0: k * n,
-                    b1: k * n,
-                    b2: 0.0,
-                    a1: (k - 1.0) * n,
-                    a2: 0.0,
-                }
-            } else {
-                Coefficients {
-                    b0: n,
-                    b1: -n,
-                    b2: 0.0,
-                    a1: (k - 1.0) * n,
-                    a2: 0.0,
-                }
-            }
-        }
-        _ => {
-            let q = std::f32::consts::FRAC_1_SQRT_2 * db(resonance_db.max(0.0));
-            let alpha = sin / (2.0 * q);
-            let a0 = 1.0 + alpha;
-            let (b0, b1, b2) = match shape {
-                Shape::LowPass => ((1.0 - cos) / 2.0, 1.0 - cos, (1.0 - cos) / 2.0),
-                Shape::HighPass => ((1.0 + cos) / 2.0, -(1.0 + cos), (1.0 + cos) / 2.0),
-                Shape::BandPass => (alpha, 0.0, -alpha),
-                _ => (1.0, -2.0 * cos, 1.0),
-            };
-            Coefficients {
-                b0: b0 / a0,
-                b1: b1 / a0,
-                b2: b2 / a0,
-                a1: -2.0 * cos / a0,
-                a2: (1.0 - alpha) / a0,
-            }
-        }
     }
 }
 
@@ -506,6 +420,8 @@ struct Voice {
     pitch_eg: Option<(Envelope, f32)>,
     filter_eg: Option<(Envelope, f32)>,
     filter: Filter,
+    /// The palm on it (a palm mute), after its own filter.
+    palm: Option<Mute>,
     lfos: [LfoState; LFOS],
     /// Seconds since it started sounding, for LFOs and vibrato.
     seconds: f32,
@@ -579,6 +495,7 @@ impl Voice {
             cents: 0.0,
             resonance: 0.0,
         },
+        palm: None,
         lfos: [LfoState {
             index: None,
             phase: 0.0,
@@ -618,6 +535,8 @@ struct Held {
     /// When it ends early (a palm mute, a dead note), in seconds of the
     /// score.
     cut: f64,
+    /// The palm on it, for its voices and its release samples.
+    mute: Option<Mute>,
     /// Its end came, but a note not picked on its string may carry it on
     /// in the same call.
     ending: bool,
@@ -1070,8 +989,15 @@ impl Sampler {
     }
 
     /// Starts note `note`: the regions it triggers. It ends early at `cut`
-    /// (seconds of the score; infinity for its written end).
-    pub(crate) fn note_on(&mut self, note: &RtNote, pitch: &[PitchPoint], cut: f64) {
+    /// (seconds of the score; infinity for its written end), and `mute`
+    /// damps it (a palm mute).
+    pub(crate) fn note_on(
+        &mut self,
+        note: &RtNote,
+        pitch: &[PitchPoint],
+        cut: f64,
+        mute: Option<Mute>,
+    ) {
         let key = note.key.min(127);
         let key = match self.reach {
             Some((lo, hi)) => key.clamp(lo, hi),
@@ -1097,7 +1023,7 @@ impl Sampler {
                     self.choke_for(&list, key, note.velocity, born);
                     choked = true;
                 }
-                self.start(i as usize, note, key, note.velocity, 0.0, born, pitch);
+                self.start(i as usize, note, key, note.velocity, 0.0, born, pitch, mute);
             }
         }
         self.on_key[usize::from(key)] = list;
@@ -1111,6 +1037,7 @@ impl Sampler {
                 since: born,
                 note: *note,
                 cut,
+                mute,
                 ending: false,
             });
         }
@@ -1175,6 +1102,7 @@ impl Sampler {
         attenuation_db: f32,
         born: u64,
         pitch: &[PitchPoint],
+        mute: Option<Mute>,
     ) {
         let (source, polyphony, note_polyphony, group) = {
             let r = &self.sfz.instrument.regions[i];
@@ -1378,6 +1306,7 @@ impl Sampler {
             pitch_eg,
             filter_eg,
             filter,
+            palm: mute,
             lfos,
             seconds: 0.0,
             fade: None,
@@ -1486,7 +1415,9 @@ impl Sampler {
         for &i in list.iter() {
             if self.plays(i as usize, h.key, h.velocity, rand, Event::Off, others) {
                 let decay = self.sfz.instrument.regions[i as usize].rt_decay * held_seconds;
-                self.start(i as usize, &h.note, h.key, h.velocity, decay, born, pitch);
+                self.start(
+                    i as usize, &h.note, h.key, h.velocity, decay, born, pitch, h.mute,
+                );
             }
         }
         self.off_key[usize::from(h.key)] = list;
@@ -1632,6 +1563,10 @@ impl Sampler {
                     rate as f32,
                 );
             }
+            if let Some(m) = &mut v.palm {
+                gain *= m.gain();
+                m.advance(frames - f, rate as f32);
+            }
             let matrix = if pan_shift == 0.0 {
                 v.matrix
             } else {
@@ -1689,6 +1624,10 @@ impl Sampler {
                 if v.filter.shape.is_some() {
                     a = v.filter.run(0, a);
                     b = v.filter.run(1, b);
+                }
+                if let Some(m) = &mut v.palm {
+                    a = m.run(0, a);
+                    b = m.run(1, b);
                 }
                 left[f] += (matrix[0] * a + matrix[1] * b) * level;
                 right[f] += (matrix[2] * a + matrix[3] * b) * level;
@@ -1866,14 +1805,14 @@ mod tests {
             vec![("a.wav", constant(0.5, 4_800))],
         );
         assert_eq!(peak(&render(&mut s, 64)), 0.0);
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
         let out = render(&mut s, 64);
         // Centre pan keeps the level; velocity 127 is full.
         let want = 0.5 * volume7();
         assert!((out[0] - want).abs() < 0.02, "{} {want}", out[0]);
         assert!((out[40] - want).abs() < 1e-3, "{}", out[40]);
         // Another key plays nothing.
-        s.note_on(&note(2, 61, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(2, 61, 127, 0), &[], f64::INFINITY, None);
         assert_eq!(s.sounding(), 1);
     }
 
@@ -1885,14 +1824,14 @@ mod tests {
             "<region> sample=a.wav pitch_keycenter=69",
             vec![("a.wav", sine(44_100, 440.0, 1.0))],
         );
-        s.note_on(&note(1, 81, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(1, 81, 127, 0), &[], f64::INFINITY, None);
         let out = render(&mut s, RATE as usize / 4);
         let f = hz(&out[480..]);
         assert!((f - 880.0).abs() < 5.0, "{f}");
         // The timeline's bend moves it: two semitones down, 784 Hz.
         s.stop();
         render(&mut s, 480);
-        s.note_on(&note(2, 81, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(2, 81, 127, 0), &[], f64::INFINITY, None);
         s.update(&[], 0.0, 0.0);
         for v in s.voices.iter_mut().filter(|v| v.active) {
             v.moving = -200.0;
@@ -1918,7 +1857,7 @@ mod tests {
         for (i, v) in [127u8, 127, 127, 40].into_iter().enumerate() {
             s.stop();
             render(&mut s, 480);
-            s.note_on(&note(i as u32, 60, v, 0), &[], f64::INFINITY);
+            s.note_on(&note(i as u32, 60, v, 0), &[], f64::INFINITY, None);
             let out = render(&mut s, 64);
             let gain = volume7() * (f32::from(v) / 127.0).powi(2);
             levels.push(((out[32] / gain) * 10.0).round() / 10.0);
@@ -1940,7 +1879,7 @@ mod tests {
         let level = |s: &mut Sampler, id| {
             s.stop();
             render(s, 480);
-            s.note_on(&note(id, 60, 127, 0), &[], f64::INFINITY);
+            s.note_on(&note(id, 60, 127, 0), &[], f64::INFINITY, None);
             let out = render(s, 64);
             ((out[32] / volume7()) * 10.0).round() / 10.0
         };
@@ -1948,7 +1887,7 @@ mod tests {
         // The switch key sounds nothing, and switches.
         s.stop();
         render(&mut s, 480);
-        s.note_on(&note(2, 38, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(2, 38, 127, 0), &[], f64::INFINITY, None);
         assert_eq!(s.sounding(), 0);
         assert_eq!(level(&mut s, 3), 0.6);
     }
@@ -1965,7 +1904,7 @@ mod tests {
         let pitch_of = |s: &mut Sampler, id, key| {
             s.stop();
             render(s, 480);
-            s.note_on(&note(id, key, 127, 1), &[], f64::INFINITY);
+            s.note_on(&note(id, key, 127, 1), &[], f64::INFINITY, None);
             s.update(&[], 0.0, 0.0);
             let out = render(s, RATE as usize / 2);
             (s.sounding(), hz(&out[480..]))
@@ -1994,9 +1933,9 @@ mod tests {
                 ("closed.wav", constant(0.0001, 48_000)),
             ],
         );
-        s.note_on(&note(1, 46, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(1, 46, 127, 0), &[], f64::INFINITY, None);
         render(&mut s, 480);
-        s.note_on(&note(2, 42, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(2, 42, 127, 0), &[], f64::INFINITY, None);
         let out = render(&mut s, 960);
         // Gone within off_time's 6 ms (288 frames).
         assert!(peak(&out[300..]) < 0.01, "{}", peak(&out[300..]));
@@ -2015,7 +1954,7 @@ mod tests {
                     ("rel.wav", constant(0.5, 48_000)),
                 ],
             );
-            s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY);
+            s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
             render(&mut s, held);
             assert_eq!(peak(&render(&mut s, 64)), 0.0);
             s.note_off(1, &[]);
@@ -2035,7 +1974,7 @@ mod tests {
             "<region> sample=a.wav key=60 loop_mode=loop_continuous ampeg_release=0.05",
             vec![("a.wav", constant(0.5, 100))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
         let held = render(&mut s, 4_800);
         assert!(held[4_000] > 0.25, "{}", held[4_000]);
         s.note_off(1, &[]);
@@ -2048,7 +1987,7 @@ mod tests {
             "<region> sample=a.wav key=60",
             vec![("a.wav", constant(0.5, 100))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
         let out = render(&mut s, 400);
         assert!(peak(&out[200..]) < 1e-6);
         // A one-shot ignores the note's end.
@@ -2056,7 +1995,7 @@ mod tests {
             "<region> sample=a.wav key=60 loop_mode=one_shot",
             vec![("a.wav", constant(0.5, 4_800))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
         render(&mut s, 64);
         s.note_off(1, &[]);
         let out = render(&mut s, 2_000);
@@ -2069,10 +2008,10 @@ mod tests {
             "<region> sample=a.wav key=60 ampeg_release=2",
             vec![("a.wav", constant(0.5, 48_000))],
         );
-        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(1, 60, 127, 0), &[], f64::INFINITY, None);
         render(&mut s, 480);
         s.stop();
-        s.note_on(&note(2, 60, 127, 0), &[], f64::INFINITY);
+        s.note_on(&note(2, 60, 127, 0), &[], f64::INFINITY, None);
         let out = render(&mut s, 480);
         // Old and new together for 2.5 ms (120 frames), then the new alone.
         assert!((out[200] - 0.5 * volume7()).abs() < 1e-3, "{}", out[200]);
@@ -2084,10 +2023,10 @@ mod tests {
             "<region> sample=a.wav lokey=40 hikey=80 ampeg_release=0.01",
             vec![("a.wav", constant(0.5, 48_000))],
         );
-        s.note_on(&note(1, 60, 127, 1), &[], f64::INFINITY);
+        s.note_on(&note(1, 60, 127, 1), &[], f64::INFINITY, None);
         s.end_string(1, &[]);
-        s.note_on(&note(2, 62, 127, 1), &[], f64::INFINITY);
-        s.note_on(&note(3, 64, 127, 2), &[], f64::INFINITY);
+        s.note_on(&note(2, 62, 127, 1), &[], f64::INFINITY, None);
+        s.note_on(&note(3, 64, 127, 2), &[], f64::INFINITY, None);
         render(&mut s, 4_800);
         assert_eq!(s.sounding(), 2);
     }
