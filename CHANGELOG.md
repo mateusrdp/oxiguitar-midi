@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Palm mutes sound palm-muted** (mateusrdp/oxiguitar#356): they played like ordinary notes cut short, so they neither chugged through a distorted amp nor thumped clean. A palm-muted note now keeps the pick's attack, then a filter closes over its upper harmonics within a few hundredths of a second, down to about six times the note's fundamental, and its level falls to silence in 0.69 s. It plays as hard as written (it was 10 % softer). This works with SoundFonts and SFZ sets alike, and on top of a set's own palm-mute articulation.
+
 ### Fixed
 
 - **Notes below an SFZ guitar's lowest key were silent** (mateusrdp/oxiguitar#351): the clean guitars' set (Karoryfer's Green) is recorded from E2, so Eb, D and lower tunings lost their lowest notes. A string track's note past an SFZ instrument's keys now plays the nearest key retuned to it, and a guitar's note on a key switch's key (drop C on the key-switched programs) plays instead of switching.

@@ -8,8 +8,8 @@
 //!
 //! A set is recognised by its instrument file's name and its folders, as
 //! its authors ship it. Any other SFZ instrument plays without a map: its
-//! notes as they are, palm mutes and dead notes ended early as on the
-//! SoundFont path.
+//! notes as they are, palm mutes damped and dead notes ended early as on
+//! the SoundFont path. A palm mute is damped with a map too (`palm.rs`).
 
 use std::path::Path;
 

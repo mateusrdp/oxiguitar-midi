@@ -23,8 +23,12 @@
 //!   pitch, instead of starting a new one: the string keeps ringing, as it
 //!   does, with no new attack. Where there is none (or it is more than 24
 //!   semitones away), the note starts softer.
-//! - **Palm mutes** end after 0.15 s, a little softer, and **dead notes**
-//!   after 30 ms, much softer: the set's own sound, damped.
+//! - **Palm mutes** are the set's own note under a palm (`palm.rs`): a
+//!   low-pass falling from the pick's click to a few harmonics of the
+//!   note, and a level falling to −60 dB in 0.69 s. A track's palm mutes
+//!   play on synthesisers of their own, whose sound goes through the
+//!   palm's filter: rustysynth mixes its channels and has no controller
+//!   for a filter. **Dead notes** end after 30 ms, much softer.
 //! - **Harmonics** sound at the harmonic's pitch (the timeline's key);
 //!   natural, artificial and tapped ones on clean guitars play General
 //!   MIDI's Guitar Harmonics (program 31). **Slapped and popped** notes on
@@ -57,6 +61,7 @@ use oxiguitar_plugin::audio::{
 use oxiguitar_plugin::{Error, ErrorKind, Renderer};
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 
+use crate::palm::{self, Mute};
 use crate::sfz::maps::Map;
 use crate::sfz::sampler::Sampler;
 
@@ -99,9 +104,8 @@ pub(crate) fn vibrato_of(note: &RtNote) -> Option<(f64, f64)> {
     }
 }
 
-/// How long a palm mute and a dead note sound, in seconds of the score, and
-/// their velocity against the written one.
-const PALM_MUTE: (f64, f32) = (0.15, 0.9);
+/// How long a dead note sounds, in seconds of the score, and its velocity
+/// against the written one.
 const DEAD: (f64, f32) = (0.03, 0.6);
 
 /// A note not picked with nothing to carry on starts this much softer.
@@ -132,13 +136,16 @@ mod program {
     pub(super) const SLAP_BASS_2: u8 = 37;
 }
 
-/// A note sounding: which track and channel it went to, and the key
-/// rustysynth plays it at (a note carried on keeps the first one's).
+/// A note sounding: which track and channel it went to, on which of the
+/// track's synthesisers, and the key rustysynth plays it at (a note
+/// carried on keeps the first one's).
 #[derive(Clone, Copy, Debug)]
 struct Sounding {
     id: u32,
     track: u16,
     channel: u8,
+    /// On the muted synthesiser (a palm mute, or a note carrying one on).
+    muted: bool,
     key: u8,
     /// Its end came, but a note not picked on its string takes it over in
     /// the same call.
@@ -157,6 +164,9 @@ struct Voice {
     vibrating: f64,
     /// When it ends early (palm mute, dead note), in seconds of the score.
     cut: f64,
+    /// When the palm mute it is (or carries on) started: its level falls
+    /// from there.
+    damped: Option<f64>,
 }
 
 /// A channel's state on the playing synthesiser.
@@ -183,9 +193,11 @@ impl Channel {
 
 /// One track's synthesisers and how it maps strings to channels.
 struct Track {
-    /// Two alike: `live` plays, the other fades out what sounded when
+    /// Two pairs: the open strings' and the muted ones' (palm mutes, heard
+    /// through `palm`), the same channels and controllers on both. In each
+    /// pair, `live` plays and the other fades out what sounded when
     /// everything last stopped at once.
-    synths: [Synthesizer; 2],
+    synths: [[Synthesizer; 2]; 2],
     live: usize,
     /// Frames left of the other synthesiser's fade.
     fading: usize,
@@ -196,13 +208,29 @@ struct Track {
     channel: u8,
     /// The track's own program.
     program: u8,
-    /// The live synthesiser's channels.
+    /// The live synthesisers' channels.
     channels: [Channel; 16],
+    /// The palm on the muted pair: the last palm mute's, so a chord's
+    /// lowest note keeps its body.
+    palm: Mute,
+    /// The muted pair has played: it renders from then on, and a track
+    /// without palm mutes costs nothing more.
+    muted: bool,
 }
 
 impl Track {
-    fn synth(&mut self) -> &mut Synthesizer {
-        &mut self.synths[self.live]
+    /// The live synthesiser of the open or the muted pair.
+    fn synth(&mut self, muted: bool) -> &mut Synthesizer {
+        &mut self.synths[usize::from(muted)][self.live]
+    }
+
+    /// Sends a MIDI message to both pairs' live synthesisers, so a note
+    /// finds its channel as set whichever plays it.
+    fn send(&mut self, channel: u8, command: i32, data1: i32, data2: i32) {
+        let live = self.live;
+        for pair in &mut self.synths {
+            pair[live].process_midi_message(i32::from(channel), command, data1, data2);
+        }
     }
 
     /// Everything stops at once: what sounds fades out over `fade`
@@ -210,9 +238,11 @@ impl Track {
     /// over, its controllers as at the start.
     fn stop(&mut self, fade: usize) {
         let other = 1 - self.live;
-        // A fade still going is cut short: it is quiet already.
-        self.synths[other].note_off_all(true);
-        self.synths[other].reset_all_controllers();
+        for pair in &mut self.synths {
+            // A fade still going is cut short: it is quiet already.
+            pair[other].note_off_all(true);
+            pair[other].reset_all_controllers();
+        }
         let previous = self.channels;
         self.live = other;
         self.fading = fade;
@@ -230,13 +260,7 @@ impl Track {
             return;
         }
         self.channels[usize::from(channel)].program = program;
-        let live = self.live;
-        self.synths[live].process_midi_message(
-            i32::from(channel),
-            midi::PROGRAM,
-            i32::from(program),
-            0,
-        );
+        self.send(channel, midi::PROGRAM, i32::from(program), 0);
     }
 
     fn send_bend(&mut self, channel: u8, cents: f64) {
@@ -245,13 +269,7 @@ impl Track {
         let c = &mut self.channels[usize::from(channel)];
         if c.bend != value {
             c.bend = value;
-            let live = self.live;
-            self.synths[live].process_midi_message(
-                i32::from(channel),
-                midi::PITCH_BEND,
-                value & 0x7F,
-                value >> 7,
-            );
+            self.send(channel, midi::PITCH_BEND, value & 0x7F, value >> 7);
         }
     }
 
@@ -260,13 +278,54 @@ impl Track {
         let c = &mut self.channels[usize::from(channel)];
         if c.expression != value {
             c.expression = value;
-            let live = self.live;
-            self.synths[live].process_midi_message(
-                i32::from(channel),
-                midi::CONTROL,
-                midi::EXPRESSION,
-                value,
-            );
+            self.send(channel, midi::CONTROL, midi::EXPRESSION, value);
+        }
+    }
+
+    /// Adds the next frames (at most `BLOCK`) of both pairs into `out_l`
+    /// and `out_r`, the muted pair's through the palm; a fade, if one is
+    /// going, falls over `fade` frames; `rate` frames a second.
+    fn render(&mut self, out_l: &mut [f32], out_r: &mut [f32], fade: usize, rate: f32) {
+        let n = out_l.len().min(out_r.len()).min(BLOCK);
+        let other = 1 - self.live;
+        // Scratch on the stack: a block is 8 frames.
+        let (mut l, mut r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
+        let (mut muted_l, mut muted_r) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
+        let pairs = if self.muted { 2 } else { 1 };
+        for (p, pair) in self.synths[..pairs].iter_mut().enumerate() {
+            let (into_l, into_r): (&mut [f32], &mut [f32]) = if p == 0 {
+                (&mut out_l[..n], &mut out_r[..n])
+            } else {
+                (&mut muted_l[..n], &mut muted_r[..n])
+            };
+            pair[self.live].render(&mut l[..n], &mut r[..n]);
+            for i in 0..n {
+                into_l[i] += l[i];
+                into_r[i] += r[i];
+            }
+            if self.fading > 0 {
+                pair[other].render(&mut l[..n], &mut r[..n]);
+                for i in 0..n {
+                    let gain = self.fading.saturating_sub(i) as f32 / fade as f32;
+                    into_l[i] += l[i] * gain;
+                    into_r[i] += r[i] * gain;
+                }
+            }
+        }
+        if self.muted {
+            self.palm.advance(n, rate);
+            for i in 0..n {
+                out_l[i] += self.palm.run(0, muted_l[i]);
+                out_r[i] += self.palm.run(1, muted_r[i]);
+            }
+        }
+        if self.fading > 0 {
+            self.fading = self.fading.saturating_sub(n);
+            if self.fading == 0 {
+                for pair in &mut self.synths {
+                    pair[other].note_off_all(true);
+                }
+            }
         }
     }
 
@@ -310,12 +369,13 @@ pub(crate) fn run<'a>(pitch: &'a [PitchPoint], note: &RtNote) -> &'a [PitchPoint
         .unwrap_or(&[])
 }
 
-/// A fade's level at `t`: a swell rises from −60 dB to full over the note,
-/// a fade out falls from full to −60 dB over its second half; full
-/// otherwise. As expression, whose square rustysynth applies.
-fn expression(note: &RtNote, t: f64) -> i32 {
+/// A note's level at `t`: a swell rises from −60 dB to full over the note,
+/// a fade out falls from full to −60 dB over its second half, and a palm
+/// mute started at `damped` falls from there; full otherwise. As
+/// expression, whose square rustysynth applies.
+fn expression(note: &RtNote, t: f64, damped: Option<f64>) -> i32 {
     let len = (note.end - note.start).max(1e-6);
-    let mut level = 1.0f64;
+    let mut level = damped.map_or(1.0, |start| palm::level(t - start));
     if note.flags & flags::FADE_IN != 0 {
         let p = ((t - note.start) / len).clamp(0.0, 1.0);
         level *= FADE_FLOOR.powf(1.0 - p);
@@ -374,8 +434,8 @@ fn asked(note: &RtNote) -> Asked {
 /// Starts an SFZ note: its drum's key, its articulation from the set's
 /// map (recorded hammer-ons and pull-offs where the set has them: they
 /// sound more natural, Mateus, 26 Oct 2026), or else the SoundFont path's
-/// treatment (a palm mute or dead note ended early and softer, a note not
-/// picked carrying on its string).
+/// treatment (a dead note ended early and softer, a note not picked
+/// carrying on its string); a palm mute is damped either way.
 fn sampler_note_on(
     sampler: &mut Sampler,
     strings: bool,
@@ -402,14 +462,13 @@ fn sampler_note_on(
     if what == Asked::Legato && strings && articulation.is_none() && sampler.carry(&n) {
         return;
     }
-    // Softer as on the SoundFont path, whoever plays them: a set's own
-    // staccato is often its loudest sample (Black and Green's peak near
-    // 0 dBFS, its ordinary notes near −15); and ended early where the set
-    // has no articulation of its own for them.
+    // Dead notes softer as on the SoundFont path, whoever plays them: a
+    // set's own staccato is often its loudest sample (Black and Green's
+    // peak near 0 dBFS, its ordinary notes near −15); and ended early where
+    // the set has no articulation of its own for them.
     let (cut, scale) = match (articulation.is_some(), what) {
-        (true, Asked::PalmMute) => (f64::INFINITY, PALM_MUTE.1),
         (true, Asked::Dead) => (f64::INFINITY, DEAD.1),
-        (false, Asked::PalmMute) => (n.start + PALM_MUTE.0, PALM_MUTE.1),
+        (false, Asked::PalmMute) => (n.start + palm::LENGTH, 1.0),
         (false, Asked::Dead) => (n.start + DEAD.0, DEAD.1),
         (false, Asked::Legato) => (f64::INFINITY, UNPICKED),
         _ => (f64::INFINITY, 1.0),
@@ -427,7 +486,12 @@ fn sampler_note_on(
         // A string sounds one note: a new one ends the one before.
         sampler.end_string(n.string, pitch);
     }
-    sampler.note_on(&n, pitch, cut);
+    // The palm damps a palm mute's highs whoever plays it: a set's own
+    // articulation for it (Black and Green's controller 70) only shortens
+    // it, so its level falls only where the set has none.
+    let mute =
+        (what == Asked::PalmMute).then(|| Mute::new(f64::from(note.key), articulation.is_none()));
+    sampler.note_on(&n, pitch, cut, mute);
 }
 
 /// A prepared instrument.
@@ -435,10 +499,6 @@ pub(crate) struct Player {
     tracks: Vec<Part>,
     /// The notes sounding, in the order they started.
     sounding: [Option<Sounding>; NOTES],
-    /// Scratch buffers for one synthesiser's render, as long as the
-    /// largest piece.
-    left: Vec<f32>,
-    right: Vec<f32>,
     /// The frames a fade lasts.
     fade: usize,
     /// Frames a second.
@@ -519,12 +579,9 @@ impl Player {
                 }
             })
             .collect::<Result<Vec<_>, Error>>()?;
-        let frames = prepare.frames as usize;
         Ok(Player {
             tracks,
             sounding: [None; NOTES],
-            left: vec![0.0; frames],
-            right: vec![0.0; frames],
             fade: (prepare.rate / FADE_PER_SECOND).max(1) as usize,
             rate: f64::from(prepare.rate.max(1)),
         })
@@ -545,11 +602,13 @@ impl Player {
         };
         let channel = track.channel_of(note);
         let on_string = !track.strings.is_empty() && note.string > 0;
+        let muted = note.sound == sound::PALM_MUTE;
         let cut = match note.sound {
-            sound::PALM_MUTE => note.start + PALM_MUTE.0,
+            sound::PALM_MUTE => note.start + palm::LENGTH,
             sound::DEAD => note.start + DEAD.0,
             _ => f64::INFINITY,
         };
+        let damped = muted.then_some(note.start);
         // Not picked: carry on the note sounding on the string.
         if on_string && note.attack == attack::LEGATO {
             let base = self
@@ -564,12 +623,18 @@ impl Player {
                     s.held = false;
                     let c = &mut track.channels[usize::from(channel)];
                     let (phase, vibrating) = c.voice.map_or((0.0, 0.0), |v| (v.phase, v.vibrating));
+                    // A palm mute carried on stays under the palm.
+                    let (cut, damped) = match c.voice.and_then(|v| v.damped.map(|d| (v.cut, d))) {
+                        Some((cut, start)) => (cut, Some(start)),
+                        None => (cut, damped),
+                    };
                     c.voice = Some(Voice {
                         note: *note,
                         offset,
                         phase,
                         vibrating,
                         cut,
+                        damped,
                     });
                     return;
                 }
@@ -583,14 +648,13 @@ impl Player {
                     && old.channel == channel
                 {
                     track
-                        .synth()
+                        .synth(old.muted)
                         .note_off(i32::from(channel), i32::from(old.key));
                     *s = None;
                 }
             }
         }
         let scale = match note.sound {
-            sound::PALM_MUTE => PALM_MUTE.1,
             sound::DEAD => DEAD.1,
             _ if note.attack == attack::LEGATO => UNPICKED,
             _ => 1.0,
@@ -601,22 +665,37 @@ impl Player {
             track.set_program(channel, program);
             // The channel's pitch and level as the note starts.
             track.send_bend(channel, cents_at(run(pitch, note), note.start));
-            track.send_expression(channel, expression(note, note.start));
+            track.send_expression(channel, expression(note, note.start, damped));
             track.channels[usize::from(channel)].voice = Some(Voice {
                 note: *note,
                 offset: 0.0,
                 phase: 0.0,
                 vibrating: 0.0,
                 cut,
+                damped,
             });
         }
+        if muted {
+            // The pick strikes under the palm: its filter opens to the
+            // click, keyed to the lowest palm mute sounding on the track.
+            let lowest = self
+                .sounding
+                .iter()
+                .flatten()
+                .filter(|s| s.track == note.track as u16 && s.muted)
+                .map(|s| s.key)
+                .fold(note.key, u8::min);
+            track.palm.strike(f64::from(lowest));
+            track.muted = true;
+        }
         track
-            .synth()
+            .synth(muted)
             .note_on(i32::from(channel), i32::from(note.key), velocity);
         let sounding = Sounding {
             id: note.id,
             track: note.track as u16,
             channel,
+            muted,
             key: note.key,
             held: false,
         };
@@ -631,10 +710,12 @@ impl Player {
         let Some(ending) = self.sounding[i].take() else {
             return;
         };
-        let shared =
-            self.sounding.iter().flatten().any(|s| {
-                s.track == ending.track && s.channel == ending.channel && s.key == ending.key
-            });
+        let shared = self.sounding.iter().flatten().any(|s| {
+            s.track == ending.track
+                && s.channel == ending.channel
+                && s.muted == ending.muted
+                && s.key == ending.key
+        });
         if let Some(Part::Synth(track)) = self.tracks.get_mut(usize::from(ending.track)) {
             let c = &mut track.channels[usize::from(ending.channel)];
             if c.voice.is_some_and(|v| v.note.id == ending.id) {
@@ -642,7 +723,7 @@ impl Player {
             }
             if !shared {
                 track
-                    .synth()
+                    .synth(ending.muted)
                     .note_off(i32::from(ending.channel), i32::from(ending.key));
             }
         }
@@ -728,7 +809,7 @@ impl Player {
                 }
                 if let Part::Synth(track) = &mut self.tracks[ti] {
                     track.send_bend(c, cents);
-                    track.send_expression(c, expression(&v.note, t));
+                    track.send_expression(c, expression(&v.note, t, v.damped));
                     track.channels[usize::from(c)].voice = Some(v);
                 }
             }
@@ -747,7 +828,7 @@ fn track(
         Synthesizer::new(font, settings)
             .map_err(|e| Error::new(ErrorKind::Failed, format!("the synthesiser: {e}")))
     };
-    let mut synths = [synth()?, synth()?];
+    let mut synths = [[synth()?, synth()?], [synth()?, synth()?]];
     let (strings, channel) = if t.percussion {
         (Vec::new(), DRUM_CHANNEL)
     } else if t.tuning.is_empty() {
@@ -760,7 +841,7 @@ fn track(
     used.push(channel);
     used.sort_unstable();
     used.dedup();
-    for synth in &mut synths {
+    for synth in synths.iter_mut().flatten() {
         for &c in &used {
             let c = i32::from(c);
             if c != i32::from(DRUM_CHANNEL) {
@@ -785,6 +866,12 @@ fn track(
         channel,
         program,
         channels: [Channel::new(program); 16],
+        // Its key until the first palm mute strikes: the lowest string.
+        palm: Mute::new(
+            f64::from(t.tuning.iter().copied().min().unwrap_or(40)),
+            false,
+        ),
+        muted: false,
     })
 }
 
@@ -812,9 +899,9 @@ impl Renderer for Player {
                 sampler.end_pending(pitch);
             }
         }
-        let frames = piece.frames().min(self.left.len());
+        let frames = piece.frames();
         let (time, step) = (piece.time(), piece.step());
-        let fade = self.fade;
+        let (fade, rate) = (self.fade, self.rate as f32);
         let mut f = 0;
         while f < frames {
             let n = (frames - f).min(BLOCK);
@@ -824,34 +911,9 @@ impl Renderer for Player {
                     continue;
                 };
                 let (out_l, out_r) = (&mut out_l[f..f + n], &mut out_r[f..f + n]);
-                let t = match part {
-                    Part::Synth(t) => t,
-                    Part::Sampler { sampler, .. } => {
-                        sampler.render(out_l, out_r);
-                        continue;
-                    }
-                };
-                let (l, r) = (&mut self.left[..n], &mut self.right[..n]);
-                t.synths[t.live].render(l, r);
-                for (o, v) in out_l.iter_mut().zip(l.iter()) {
-                    *o += *v;
-                }
-                for (o, v) in out_r.iter_mut().zip(r.iter()) {
-                    *o += *v;
-                }
-                if t.fading > 0 {
-                    let other = 1 - t.live;
-                    t.synths[other].render(l, r);
-                    for i in 0..n {
-                        let left = t.fading.saturating_sub(i);
-                        let gain = left as f32 / fade as f32;
-                        out_l[i] += l[i] * gain;
-                        out_r[i] += r[i] * gain;
-                    }
-                    t.fading = t.fading.saturating_sub(n);
-                    if t.fading == 0 {
-                        t.synths[other].note_off_all(true);
-                    }
+                match part {
+                    Part::Synth(t) => t.render(out_l, out_r, fade, rate),
+                    Part::Sampler { sampler, .. } => sampler.render(out_l, out_r),
                 }
             }
             f += n;
@@ -1070,16 +1132,70 @@ mod tests {
         assert!(peak(&b, 0.1, 0.2) < peak(&a, 0.1, 0.2) * 0.85);
     }
 
+    /// The largest step between frames from `from` to `to` seconds: a
+    /// sound's highs, which it weighs by their frequency.
+    fn highs(sound: &[f32], from: f64, to: f64) -> f32 {
+        sound[(from * 48_000.0) as usize..(to * 48_000.0) as usize]
+            .windows(2)
+            .fold(0f32, |m, w| m.max((w[1] - w[0]).abs()))
+    }
+
     #[test]
-    fn a_palm_mute_and_a_dead_note_end_early() {
-        let mut muted = note(1, 1, 69);
-        muted.end = 1.0;
+    fn a_palm_mute_starts_as_hard_as_written_falls_away_and_ends() {
+        let mut open = note(1, 6, 40);
+        open.end = 1.0;
+        let mut muted = open;
         muted.sound = sound::PALM_MUTE;
-        let (sound, p) = play(&[(0.0, on(muted))], &[], 0.4, 29);
-        assert!(peak(&sound, 0.05, 0.1) > 0.01);
-        assert!(peak(&sound, 0.3, 0.4) < 1e-4);
+        let (open, _) = play(&[(0.0, on(open))], &[], 1.0, 29);
+        let (sound, p) = play(&[(0.0, on(muted))], &[], 1.0, 29);
+        // The pick strikes as hard (the low E's fundamental passes the
+        // palm), then the level falls: 26 dB down after 0.3 s.
+        assert!(peak(&sound, 0.0, 0.02) > 0.8 * peak(&open, 0.0, 0.02));
+        assert!(peak(&sound, 0.3, 0.4) < 0.1 * peak(&open, 0.3, 0.4));
+        // Over after `palm::LENGTH` and the set's release.
+        assert!(peak(&sound, 0.8, 1.0) < 1e-4);
         assert_eq!(p.sounding.iter().flatten().count(), 0);
-        let mut dead = muted;
+    }
+
+    #[test]
+    fn a_palm_mutes_highs_go_and_its_lowest_note_keeps_its_body() {
+        // E2 on the sixth string and E7 on the first, both under the palm:
+        // the filter closes to E2's sixth harmonic, so E7 (2.6 kHz) goes.
+        let chord = |sound: u8| {
+            let mut low = note(1, 6, 40);
+            let mut high = note(2, 1, 100);
+            low.end = 1.0;
+            high.end = 1.0;
+            low.sound = sound;
+            high.sound = sound;
+            play(&[(0.0, on(low)), (0.0, on(high))], &[], 0.2, 29).0
+        };
+        let open = chord(sound::NORMAL);
+        let muted = chord(sound::PALM_MUTE);
+        assert!(
+            // What is left is the low E's own step, at the palm's level.
+            highs(&muted, 0.1, 0.2) < 0.02 * highs(&open, 0.1, 0.2),
+            "{} against {}",
+            highs(&muted, 0.1, 0.2),
+            highs(&open, 0.1, 0.2)
+        );
+        // The low E sounds on, at the palm's level.
+        let level = palm::level(0.15) as f32;
+        assert!(peak(&muted, 0.1, 0.2) > 0.3 * level * peak(&open, 0.1, 0.2));
+    }
+
+    #[test]
+    fn a_track_without_palm_mutes_never_renders_its_muted_pair() {
+        let mut a = note(1, 1, 69);
+        a.end = 0.5;
+        let (_, p) = play(&[(0.0, on(a)), (0.5, off(a))], &[], 0.6, 29);
+        assert!(!p.synth(0).muted);
+    }
+
+    #[test]
+    fn a_dead_note_ends_early() {
+        let mut dead = note(1, 1, 69);
+        dead.end = 1.0;
         dead.sound = sound::DEAD;
         let (sound, _) = play(&[(0.0, on(dead))], &[], 0.4, 29);
         assert!(peak(&sound, 0.15, 0.4) < 1e-4);
@@ -1339,18 +1455,43 @@ mod tests {
     }
 
     #[test]
-    fn an_sfz_palm_mute_ends_early_without_a_map() {
-        let mut a = note(1, 1, 69);
-        a.end = 1.0;
-        a.sound = sound::PALM_MUTE;
-        let sound = sfz(
-            "/s/guitar.sfz",
-            SINE_GUITAR,
-            vec![("sine.wav", sine_sample(0.5))],
-        );
-        let (out, _) = play_with(&[(0.0, on(a))], &[], 0.5, guitar(), sound);
-        assert!(peak(&out, 0.05, 0.1) > 0.1);
-        assert!(peak(&out, 0.25, 0.5) < 1e-3, "{}", peak(&out, 0.25, 0.5));
+    fn an_sfz_palm_mute_falls_away_and_ends_without_a_map() {
+        let render = |sound: u8| {
+            let mut a = note(1, 1, 69);
+            a.end = 1.0;
+            a.sound = sound;
+            let set = sfz(
+                "/s/guitar.sfz",
+                SINE_GUITAR,
+                vec![("sine.wav", sine_sample(0.5))],
+            );
+            play_with(&[(0.0, on(a))], &[], 1.0, guitar(), set).0
+        };
+        let (open, out) = (render(sound::NORMAL), render(sound::PALM_MUTE));
+        // As hard as written (A4 passes the palm), then down 26 dB at 0.3 s.
+        assert!(peak(&out, 0.0, 0.02) > 0.8 * peak(&open, 0.0, 0.02));
+        assert!(peak(&out, 0.3, 0.4) < 0.1 * peak(&open, 0.3, 0.4));
+        assert!(peak(&out, 0.8, 1.0) < 1e-3, "{}", peak(&out, 0.8, 1.0));
+    }
+
+    #[test]
+    fn an_sfz_palm_mutes_highs_go() {
+        // Noise under the palm on a low E: what is left is its low end.
+        let render = |sound: u8| {
+            let mut a = note(1, 6, 40);
+            a.end = 1.0;
+            a.sound = sound;
+            let set = sfz(
+                "/s/guitar.sfz",
+                "<region> sample=*noise lokey=30 hikey=100 ampeg_release=0.01",
+                vec![],
+            );
+            play_with(&[(0.0, on(a))], &[], 0.2, guitar(), set).0
+        };
+        let (open, muted) = (render(sound::NORMAL), render(sound::PALM_MUTE));
+        let ratio = highs(&muted, 0.1, 0.2) / highs(&open, 0.1, 0.2);
+        assert!(ratio < 0.02, "{ratio}");
+        assert!(peak(&muted, 0.1, 0.2) > 0.0);
     }
 
     #[test]
