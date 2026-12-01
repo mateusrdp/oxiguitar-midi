@@ -6,6 +6,11 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The installer's drum kits** (SM Drums, Naked Drums and the MuldjordKit, any of them): SM Drums plays as the sound-set installer names it (`SM Drums.sfz`), and Naked Drums' General MIDI program gets a map of its own (one kick, so 35 plays 36; its high tom; its second ride). With any of the three, a General MIDI drum the kit has nothing like (clap, tambourine, cowbell, vibraslap, bongos, congas) plays nothing rather than another drum or cymbal: SM Drums played a crash for a tambourine and its rides for bongos, Naked Drums its hi-hats for a tambourine and a cowbell.
+- **Which set plays a row nobody picked, when several name it**: the one with the lowest `order` in its `oxiguitar-set.json`, which the installer writes. With several of its drum kits installed, the one it recommends (SM Drums) plays; before, whichever instrument file happened to be largest.
+
 ### Added
 
 - **A level for each row of the Sound Sets dialog**: a slider beside each row's set makes every track that row plays quieter or louder, from 24 dB down to 12 dB up, in songs and audio exports alike. Sets are recorded at very different levels (SM Drums plays about 10 dB louder than a General MIDI kit), so this evens them out by ear: a move is heard at once, even while the song plays, and glides there without a click. OK keeps the levels; Cancel or closing the window puts the saved ones back.

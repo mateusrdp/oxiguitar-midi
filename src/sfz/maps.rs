@@ -111,11 +111,15 @@ const BLACK_AND_BLUE: Map = Map {
 /// SM Drums' whole kit: kick 36, snares 38 and 40 (and 41), side stick
 /// 37, rim 39; hi-hat closed 42, open 46, pedal 50; toms 43 (floor), 45,
 /// 47, 48; crashes 54 to 57, china 58; rides 60 to 63 (17" and 20", bow
-/// and bell).
+/// and bell); more snares and a rim on 52, 53, 64 and 65. General MIDI's
+/// clap, tambourine, cowbell, vibraslap, bongos, congas and high timbale
+/// fall on those other drums and cymbals, so they play nothing rather
+/// than a wrong one.
 const SM_DRUMS: Map = Map {
     name: "SM Drums",
     keys: &[
         (35, Some(36), None),
+        (39, None, None),
         (41, Some(43), None),
         (44, Some(50), None),
         (49, Some(56), None),
@@ -123,9 +127,18 @@ const SM_DRUMS: Map = Map {
         (51, Some(62), None),
         (52, Some(58), None),
         (53, Some(63), None),
+        (54, None, None),
         (55, Some(54), None),
+        (56, None, None),
         (57, Some(57), None),
+        (58, None, None),
         (59, Some(60), None),
+        (60, None, None),
+        (61, None, None),
+        (62, None, None),
+        (63, None, None),
+        (64, None, None),
+        (65, None, None),
     ],
     ..NONE
 };
@@ -143,6 +156,32 @@ const NAKED_DRUMS: Map = Map {
         (52, Some(50), None),
         (55, Some(54), None),
         (59, Some(51), None),
+    ],
+    ..NONE
+};
+
+/// Naked Drums' General MIDI program (`User/Naked Drums GM.sfz`, its
+/// authors' keymap): General MIDI but for one kick (36), no clap and five
+/// toms (43 to 48, so the high tom plays 48); its 54 and 56 are hi-hats
+/// (closed, half open), 58 and 59 its crashes' bells, and 60 to 65 only
+/// choke cymbals. So General MIDI's tambourine, cowbell, vibraslap, bongos
+/// and congas play nothing, and its second ride plays the ride.
+const NAKED_DRUMS_GM: Map = Map {
+    name: "Naked Drums",
+    keys: &[
+        (35, Some(36), None),
+        (39, None, None),
+        (50, Some(48), None),
+        (54, None, None),
+        (56, None, None),
+        (58, None, None),
+        (59, Some(51), None),
+        (60, None, None),
+        (61, None, None),
+        (62, None, None),
+        (63, None, None),
+        (64, None, None),
+        (65, None, None),
     ],
     ..NONE
 };
@@ -201,8 +240,11 @@ pub(crate) fn for_instrument(path: &Path) -> Option<&'static Map> {
         "01-green_keyswitch.sfz" | "02-black_keyswitch.sfz" => &BLACK_AND_GREEN,
         "03-combo_keyswitch.sfz" => &BLACK_AND_GREEN_COMBO,
         "01-darkblack_keysw.sfz" | "02-darkblack_keysw_warm.sfz" => &BLACK_AND_BLUE,
+        // Its own name, or as the sound-set installer names it.
         "SM_Drums_kit.sfz" => &SM_DRUMS,
-        n if under("naked drums") && !n.contains("GM") => &NAKED_DRUMS,
+        "SM Drums.sfz" if under("sm drums") => &SM_DRUMS,
+        n if under("naked drums") && n.contains("GM") => &NAKED_DRUMS_GM,
+        _ if under("naked drums") => &NAKED_DRUMS,
         _ if under("muldjordkit") => &MULDJORD_KIT,
         _ if under("swirly drums") || under("big rusty drums") || under("unruly drums") => {
             &KARORYFER_KIT
@@ -252,8 +294,20 @@ mod tests {
             Some("Naked Drums")
         );
         assert_eq!(
+            name("/u/soundfonts/sm-drums/Programs/SM Drums.sfz"),
+            Some("SM Drums")
+        );
+        assert_eq!(
             name("/u/soundfonts/Naked/Wilkinson Audio/Naked Drums/User/Naked Drums GM.sfz"),
-            None
+            Some("Naked Drums")
+        );
+        assert_eq!(
+            for_instrument(Path::new(
+                "/u/naked-drums/Wilkinson Audio/Naked Drums/User/Naked Drums GM.sfz"
+            ))
+            .map(|m| m.key(54)),
+            Some(None),
+            "the GM program has its own map"
         );
         assert_eq!(
             name("/u/soundfonts/karoryfer.swirly-drums/Programs/Full_kit.sfz"),
@@ -284,5 +338,10 @@ mod tests {
         assert_eq!(MULDJORD_KIT.key(44), Some((42, None)));
         assert_eq!(MULDJORD_KIT.key(42), Some((42, None)));
         assert_eq!(MULDJORD_KIT.key(62), None);
+        assert_eq!(SM_DRUMS.key(60), None, "a bongo is not its ride");
+        assert_eq!(SM_DRUMS.key(40), Some((40, None)));
+        assert_eq!(NAKED_DRUMS_GM.key(56), None, "a cowbell is not its hi-hat");
+        assert_eq!(NAKED_DRUMS_GM.key(59), Some((51, None)));
+        assert_eq!(NAKED_DRUMS_GM.key(38), Some((38, None)));
     }
 }
