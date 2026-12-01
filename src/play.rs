@@ -489,7 +489,9 @@ fn sampler_note_on(
 ) {
     let mut n = *note;
     if let Some(map) = map {
-        let (key, controller) = map.key(n.key);
+        let Some((key, controller)) = map.key(n.key) else {
+            return;
+        };
         n.key = key;
         if let Some((cc, value)) = controller {
             sampler.set_controller(cc, value);
@@ -1769,6 +1771,55 @@ mod tests {
             peak(&out, 0.0, 0.2) > 0.1,
             "General MIDI's crash plays the kit's"
         );
+    }
+
+    fn drum_kit() -> PreparedTrack {
+        let mut kit = guitar();
+        kit.percussion = true;
+        kit.tuning = Vec::new();
+        kit.program = 0;
+        kit
+    }
+
+    const MULDJORD_KIT: &str = "/s/drums/DrumGizmo/MuldjordKit/Stereo/Drum Kit.sfz";
+
+    #[test]
+    fn the_muldjordkits_missing_drums_play_its_nearest() {
+        // Its keymap has no electric snare (40): Guitar Pro tabs often
+        // write the snare there (mateusrdp/oxiguitar-midi#46).
+        let snare = note(1, 0, 40);
+        let sound = sfz(
+            MULDJORD_KIT,
+            "<region> sample=sine.wav key=38",
+            vec![("sine.wav", sine_sample(0.5))],
+        );
+        let (out, _) = play_with(&[(0.0, on(snare))], &[], 0.2, drum_kit(), sound);
+        assert!(
+            peak(&out, 0.0, 0.2) > 0.1,
+            "the electric snare plays its snare"
+        );
+    }
+
+    #[test]
+    fn general_midis_congas_leave_the_muldjordkits_cymbals_ringing() {
+        // Its 62 is a silent region that chokes the left crash.
+        let crash = note(1, 0, 49);
+        let mut conga = note(2, 0, 62);
+        conga.start = 0.1;
+        let sound = sfz(
+            MULDJORD_KIT,
+            "<region> sample=sine.wav key=49 group=1 off_by=2 loop_mode=one_shot\n\
+             <region> sample=*silence key=62 group=2",
+            vec![("sine.wav", sine_sample(0.5))],
+        );
+        let (out, _) = play_with(
+            &[(0.0, on(crash)), (0.1, on(conga))],
+            &[],
+            0.3,
+            drum_kit(),
+            sound,
+        );
+        assert!(peak(&out, 0.2, 0.3) > 0.1, "the crash rings on");
     }
 
     #[test]

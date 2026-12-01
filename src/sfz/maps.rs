@@ -21,9 +21,10 @@ pub(crate) struct Articulation {
     pub(crate) controllers: &'static [(u16, f32)],
 }
 
-/// A General MIDI drum's key, the kit's key for it, and a controller to
-/// set first (a hi-hat's openness).
-pub(crate) type Drum = (u8, u8, Option<(u16, f32)>);
+/// A General MIDI drum's key, the kit's key for it (none where the kit
+/// has nothing like it and its own key does something else), and a
+/// controller to set first (a hi-hat's openness).
+pub(crate) type Drum = (u8, Option<u8>, Option<(u16, f32)>);
 
 /// What a set plays for each articulation, and where its drums are.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -114,17 +115,17 @@ const BLACK_AND_BLUE: Map = Map {
 const SM_DRUMS: Map = Map {
     name: "SM Drums",
     keys: &[
-        (35, 36, None),
-        (41, 43, None),
-        (44, 50, None),
-        (49, 56, None),
-        (50, 48, None),
-        (51, 62, None),
-        (52, 58, None),
-        (53, 63, None),
-        (55, 54, None),
-        (57, 57, None),
-        (59, 60, None),
+        (35, Some(36), None),
+        (41, Some(43), None),
+        (44, Some(50), None),
+        (49, Some(56), None),
+        (50, Some(48), None),
+        (51, Some(62), None),
+        (52, Some(58), None),
+        (53, Some(63), None),
+        (55, Some(54), None),
+        (57, Some(57), None),
+        (59, Some(60), None),
     ],
     ..NONE
 };
@@ -135,13 +136,13 @@ const SM_DRUMS: Map = Map {
 const NAKED_DRUMS: Map = Map {
     name: "Naked Drums",
     keys: &[
-        (35, 36, None),
-        (46, 49, None),
-        (49, 55, None),
-        (50, 48, None),
-        (52, 50, None),
-        (55, 54, None),
-        (59, 51, None),
+        (35, Some(36), None),
+        (46, Some(49), None),
+        (49, Some(55), None),
+        (50, Some(48), None),
+        (52, Some(50), None),
+        (55, Some(54), None),
+        (59, Some(51), None),
     ],
     ..NONE
 };
@@ -150,7 +151,34 @@ const NAKED_DRUMS: Map = Map {
 /// MIDI, but their hi-hat on 46 opens as controller 4 rises.
 const KARORYFER_KIT: Map = Map {
     name: "Karoryfer drums",
-    keys: &[(35, 36, None), (46, 46, Some((4, 127.0)))],
+    keys: &[(35, Some(36), None), (46, Some(46), Some((4, 127.0)))],
+    ..NONE
+};
+
+/// DrumGizmo's MuldjordKit (the drums' default set, mateusrdp/oxiguitar-midi#46),
+/// its own keymap (`Data/keymap.txt`): kicks 35 and 36, snare 38 and its
+/// rest 37, toms 48, 47, 45 and 41, hi-hat closed 42 and open 46, rides 51
+/// and 59 with their bells 53 and 55, crashes 49 and 57, china 52. It has
+/// no electric snare, high floor tom or high tom, so those play its snare
+/// and its nearest toms; its 44 and 60 to 64 only choke cymbals, so a
+/// pedal hi-hat plays its closed one (which chokes the open one, as
+/// General MIDI's pedal does) and General MIDI's bongos and congas play
+/// nothing rather than cut the cymbals short; a splash plays a crash, not
+/// its ride bell on 55.
+const MULDJORD_KIT: Map = Map {
+    name: "MuldjordKit",
+    keys: &[
+        (40, Some(38), None),
+        (43, Some(41), None),
+        (44, Some(42), None),
+        (50, Some(48), None),
+        (55, Some(57), None),
+        (60, None, None),
+        (61, None, None),
+        (62, None, None),
+        (63, None, None),
+        (64, None, None),
+    ],
     ..NONE
 };
 
@@ -175,6 +203,7 @@ pub(crate) fn for_instrument(path: &Path) -> Option<&'static Map> {
         "01-darkblack_keysw.sfz" | "02-darkblack_keysw_warm.sfz" => &BLACK_AND_BLUE,
         "SM_Drums_kit.sfz" => &SM_DRUMS,
         n if under("naked drums") && !n.contains("GM") => &NAKED_DRUMS,
+        _ if under("muldjordkit") => &MULDJORD_KIT,
         _ if under("swirly drums") || under("big rusty drums") || under("unruly drums") => {
             &KARORYFER_KIT
         }
@@ -184,12 +213,12 @@ pub(crate) fn for_instrument(path: &Path) -> Option<&'static Map> {
 
 impl Map {
     /// The kit's key for General MIDI drum `key`, and a controller to set
-    /// first.
-    pub(crate) fn key(&self, key: u8) -> (u8, Option<(u16, f32)>) {
+    /// first; `None` where the kit has nothing to play for it.
+    pub(crate) fn key(&self, key: u8) -> Option<(u8, Option<(u16, f32)>)> {
         self.keys
             .iter()
             .find(|(gm, _, _)| *gm == key)
-            .map_or((key, None), |&(_, kit, cc)| (kit, cc))
+            .map_or(Some((key, None)), |&(_, kit, cc)| kit.map(|kit| (kit, cc)))
     }
 }
 
@@ -234,14 +263,26 @@ mod tests {
             name("/u/soundfonts/Big Rusty Drums/Programs/01-full.sfz"),
             Some("Karoryfer drums")
         );
+        assert_eq!(
+            name("/u/soundfonts/drums/DrumGizmo/MuldjordKit/Stereo/Drum Kit.sfz"),
+            Some("MuldjordKit")
+        );
+        assert_eq!(
+            name("/u/DrumGizmo.MuldjordKit/DrumGizmo/MuldjordKit/Stereo/DrumGizmo MuldjordKit.sfz"),
+            Some("MuldjordKit")
+        );
         assert_eq!(name("/u/soundfonts/FreePats/clean.sfz"), None);
     }
 
     #[test]
     fn drums_move_to_the_kits_keys() {
-        assert_eq!(SM_DRUMS.key(49), (56, None));
-        assert_eq!(SM_DRUMS.key(38), (38, None));
-        assert_eq!(NAKED_DRUMS.key(46), (49, None));
-        assert_eq!(KARORYFER_KIT.key(46), (46, Some((4, 127.0))));
+        assert_eq!(SM_DRUMS.key(49), Some((56, None)));
+        assert_eq!(SM_DRUMS.key(38), Some((38, None)));
+        assert_eq!(NAKED_DRUMS.key(46), Some((49, None)));
+        assert_eq!(KARORYFER_KIT.key(46), Some((46, Some((4, 127.0)))));
+        assert_eq!(MULDJORD_KIT.key(40), Some((38, None)));
+        assert_eq!(MULDJORD_KIT.key(44), Some((42, None)));
+        assert_eq!(MULDJORD_KIT.key(42), Some((42, None)));
+        assert_eq!(MULDJORD_KIT.key(62), None);
     }
 }
