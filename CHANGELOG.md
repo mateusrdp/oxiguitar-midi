@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-01
+
 ### Changed
 
 - **The installer's drum kits** (SM Drums, Naked Drums and the MuldjordKit, any of them): SM Drums plays as the sound-set installer names it (`SM Drums.sfz`), and Naked Drums' General MIDI program gets a map of its own (one kick, so 35 plays 36; its high tom; its second ride). With any of the three, a General MIDI drum the kit has nothing like (clap, tambourine, cowbell, vibraslap, bongos, congas) plays nothing rather than another drum or cymbal: SM Drums played a crash for a tambourine and its rides for bongos, Naked Drums its hi-hats for a tambourine and a cowbell.
