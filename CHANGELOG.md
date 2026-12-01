@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The default drum kit left out some of a song's drums** (#46): DrumGizmo's MuldjordKit, the drums the sound-set installer sets up, has its own keymap, so a drum it has no key for played nothing. Guitar Pro tabs often write the snare as General MIDI's electric snare (40), which it lacks, and its 44 (General MIDI's pedal hi-hat) only cuts the cymbals short. The electric snare now plays its snare, the high floor tom and high tom its nearest toms, the pedal hi-hat its closed hi-hat, and a splash a crash rather than its ride bell. General MIDI's bongos and congas (60 to 64), which it has nothing for, play nothing rather than choke its cymbals.
+
 ## [0.8.0] - 2026-11-30
 
 ### Added
