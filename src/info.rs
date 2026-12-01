@@ -24,6 +24,11 @@
 //!   "patches": { "Programs/Bass.sfz": "plucked", "Programs/01-dark.sfz": "dark" } }
 //! ```
 //!
+//! Where several sets name the same role, `"order"` (a whole number) says
+//! which plays first where nothing is picked: the lowest. The installer
+//! writes each set's place among those it offers for the role (its drum
+//! kits: SM Drums 0, Naked Drums 1, the MuldjordKit 2).
+//!
 //! Every key is optional and unknown keys are left alone. The file sits in
 //! the set's folder, at any depth below the `soundfonts` folder (so every
 //! instrument of an SFZ set, in its `Programs` folder, finds its set's);
@@ -63,6 +68,9 @@ pub(crate) struct Info {
     pub(crate) recommended: Option<String>,
     /// What to call each patch, by path from the set's folder.
     pub(crate) patches: BTreeMap<String, String>,
+    /// Its place among the sets that name the same role: the lowest plays
+    /// where nothing is picked.
+    pub(crate) order: Option<u32>,
     /// The set's folder, where the file was found (not in the file).
     pub(crate) dir: Option<PathBuf>,
 }
@@ -101,6 +109,10 @@ impl Info {
                         .collect()
                 })
                 .unwrap_or_default(),
+            order: map
+                .get("order")
+                .and_then(Value::as_u64)
+                .map(|o| u32::try_from(o).unwrap_or(u32::MAX)),
             dir: None,
         };
         (info != Info::default()).then_some(info)

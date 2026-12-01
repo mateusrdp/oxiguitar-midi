@@ -65,8 +65,10 @@ use oxiguitar_plugin::audio::{
 use oxiguitar_plugin::{Error, ErrorKind, Renderer};
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 
+use crate::levels::Levels;
 use crate::palm::{self, Mute};
 use crate::pluck::{self, Calibration, Pluck, Strike, Tick, Tone, ToneFilter};
+use crate::settings::Role;
 use crate::sfz::maps::Map;
 use crate::sfz::sampler::Sampler;
 
@@ -489,7 +491,9 @@ fn sampler_note_on(
 ) {
     let mut n = *note;
     if let Some(map) = map {
-        let (key, controller) = map.key(n.key);
+        let Some((key, controller)) = map.key(n.key) else {
+            return;
+        };
         n.key = key;
         if let Some((cc, value)) = controller {
             sampler.set_controller(cc, value);
@@ -559,6 +563,12 @@ pub(crate) struct Player {
     rate: f64,
     /// The numbers notes are struck by.
     calibration: Calibration,
+    /// The Sound Sets rows' levels, which the window moves while playing.
+    levels: Arc<Levels>,
+    /// Each track's row and the gain its last block ended at.
+    gains: Vec<(Role, f32)>,
+    /// The share of the way a gain glides each frame ([`GLIDE`]).
+    glide: f32,
 }
 
 impl std::fmt::Debug for Player {
@@ -591,6 +601,33 @@ fn carried_on(events: &[RtEvent], note: &RtNote) -> bool {
                 && e.note.track == note.track
                 && e.note.string == note.string
         })
+}
+
+/// How fast a track's gain follows its row's level: a level moved while
+/// playing glides there (most of the way in this many seconds), without a
+/// click, however far the slider jumps.
+const GLIDE: f64 = 0.02;
+
+/// Scales a block by a gain gliding from `from` towards `to`, each frame a
+/// share `glide` of the way; returns where it ended.
+fn apply_gain(left: &mut [f32], right: &mut [f32], from: f32, to: f32, glide: f32) -> f32 {
+    if from == to {
+        if to != 1.0 {
+            for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+                *l *= to;
+                *r *= to;
+            }
+        }
+        return to;
+    }
+    let mut g = from;
+    for (l, r) in left.iter_mut().zip(right.iter_mut()) {
+        g += (to - g) * glide;
+        *l *= g;
+        *r *= g;
+    }
+    // Close enough to stop gliding (a thousandth of a decibel).
+    if (g - to).abs() <= to * 1e-4 { to } else { g }
 }
 
 impl Player {
@@ -646,13 +683,35 @@ impl Player {
                 }
             })
             .collect::<Result<Vec<_>, Error>>()?;
+        let levels = Arc::new(Levels::default());
+        let gains = prepare
+            .tracks
+            .iter()
+            .map(|t| {
+                let role = Role::of(t);
+                (role, levels.gain(role))
+            })
+            .collect();
         Ok(Player {
             tracks,
             sounding: [None; NOTES],
             fade: (prepare.rate / FADE_PER_SECOND).max(1) as usize,
             rate: f64::from(prepare.rate.max(1)),
             calibration,
+            levels,
+            gains,
+            glide: (1.0 - (-1.0 / (GLIDE * f64::from(prepare.rate.max(1)))).exp()) as f32,
         })
+    }
+
+    /// Plays each track at its Sound Sets row's level in `levels`, as it
+    /// is now and as it moves while playing.
+    pub(crate) fn with_levels(mut self, levels: Arc<Levels>) -> Player {
+        for (role, now) in &mut self.gains {
+            *now = levels.gain(*role);
+        }
+        self.levels = levels;
+        self
     }
 
     fn note_on(&mut self, note: &RtNote, pitch: &[PitchPoint]) {
@@ -1022,6 +1081,9 @@ impl Renderer for Player {
                         tick.listen(out_l, out_r);
                         tick.add(out_l, out_r);
                     }
+                }
+                if let Some((role, now)) = self.gains.get_mut(slot) {
+                    *now = apply_gain(out_l, out_r, *now, self.levels.gain(*role), self.glide);
                 }
             }
             f += n;
@@ -1628,6 +1690,57 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_rows_level_moved_while_playing_glides_to_it_without_a_jump() {
+        let levels = Arc::new(Levels::default());
+        let sound = sfz(
+            "/s/sine.sfz",
+            SINE_GUITAR,
+            vec![("sine.wav", sine_sample(0.5))],
+        );
+        let mut p = Player::new(&prepare(vec![guitar()]), &[sound], Calibration::default())
+            .unwrap()
+            .with_levels(levels.clone());
+        let mut a = note(1, 1, 69);
+        a.end = 10.0;
+        let mut out = render(&mut p, &[on(a)], 24_000);
+        // Moved while the note sounds: 6 dB down.
+        levels.set(Role::of(&guitar()), -6.0);
+        out.extend(render(&mut p, &[], 24_000));
+        let (before, after) = (peak(&out, 0.25, 0.5), peak(&out, 0.75, 1.0));
+        assert!(before > 0.1, "{before}");
+        assert!((after / before - 0.501).abs() < 0.01, "{before} {after}");
+        // No step anywhere bigger than the sine's own at full level.
+        let step = |from: f64, to: f64| {
+            out[(from * 48_000.0) as usize..(to * 48_000.0) as usize]
+                .windows(2)
+                .fold(0f32, |m, w| m.max((w[1] - w[0]).abs()))
+        };
+        assert!(step(0.45, 0.6) <= step(0.25, 0.45) * 1.01);
+    }
+
+    #[test]
+    fn a_track_plays_at_its_rows_level_from_the_start() {
+        let at = |db: f32| {
+            let levels = Arc::new(Levels::default());
+            levels.set(Role::of(&guitar()), db);
+            let sound = sfz(
+                "/s/sine.sfz",
+                SINE_GUITAR,
+                vec![("sine.wav", sine_sample(0.5))],
+            );
+            let mut p = Player::new(&prepare(vec![guitar()]), &[sound], Calibration::default())
+                .unwrap()
+                .with_levels(levels);
+            let mut a = note(1, 1, 69);
+            a.end = 10.0;
+            let out = render(&mut p, &[on(a)], 24_000);
+            peak(&out, 0.0, 0.5)
+        };
+        let (plain, louder) = (at(0.0), at(6.0));
+        assert!((louder / plain - 1.995).abs() < 0.01, "{plain} {louder}");
+    }
+
     fn voices(p: &Player) -> usize {
         match &p.tracks[0] {
             Part::Sampler { sampler, .. } => sampler.sounding(),
@@ -1769,6 +1882,55 @@ mod tests {
             peak(&out, 0.0, 0.2) > 0.1,
             "General MIDI's crash plays the kit's"
         );
+    }
+
+    fn drum_kit() -> PreparedTrack {
+        let mut kit = guitar();
+        kit.percussion = true;
+        kit.tuning = Vec::new();
+        kit.program = 0;
+        kit
+    }
+
+    const MULDJORD_KIT: &str = "/s/drums/DrumGizmo/MuldjordKit/Stereo/Drum Kit.sfz";
+
+    #[test]
+    fn the_muldjordkits_missing_drums_play_its_nearest() {
+        // Its keymap has no electric snare (40): Guitar Pro tabs often
+        // write the snare there (mateusrdp/oxiguitar-midi#46).
+        let snare = note(1, 0, 40);
+        let sound = sfz(
+            MULDJORD_KIT,
+            "<region> sample=sine.wav key=38",
+            vec![("sine.wav", sine_sample(0.5))],
+        );
+        let (out, _) = play_with(&[(0.0, on(snare))], &[], 0.2, drum_kit(), sound);
+        assert!(
+            peak(&out, 0.0, 0.2) > 0.1,
+            "the electric snare plays its snare"
+        );
+    }
+
+    #[test]
+    fn general_midis_congas_leave_the_muldjordkits_cymbals_ringing() {
+        // Its 62 is a silent region that chokes the left crash.
+        let crash = note(1, 0, 49);
+        let mut conga = note(2, 0, 62);
+        conga.start = 0.1;
+        let sound = sfz(
+            MULDJORD_KIT,
+            "<region> sample=sine.wav key=49 group=1 off_by=2 loop_mode=one_shot\n\
+             <region> sample=*silence key=62 group=2",
+            vec![("sine.wav", sine_sample(0.5))],
+        );
+        let (out, _) = play_with(
+            &[(0.0, on(crash)), (0.1, on(conga))],
+            &[],
+            0.3,
+            drum_kit(),
+            sound,
+        );
+        assert!(peak(&out, 0.2, 0.3) > 0.1, "the crash rings on");
     }
 
     #[test]

@@ -39,6 +39,7 @@ use rustysynth::SoundFont;
 pub(crate) mod biquad;
 pub(crate) mod dls;
 pub(crate) mod info;
+pub(crate) mod levels;
 pub(crate) mod links;
 pub(crate) mod palm;
 pub(crate) mod play;
@@ -368,6 +369,12 @@ impl Ui for MidiPlugin {
                 self.window.choose(row, i)?;
                 self.host.set_view(view, self.window.properties())
             }
+            // Not answered with the properties: the slider holds its own
+            // value while it is dragged.
+            (settings::DIALOG, "level") => match (index(&args, 0), args.get(1)) {
+                (Some(row), Some(View::Number(db))) => self.window.set_level(row, *db as f32),
+                _ => Ok(()),
+            },
             (settings::DIALOG, "better-sounds") => links::open(BETTER_SOUNDS)
                 .map_err(|why| Error::new(oxiguitar_plugin::ErrorKind::Failed, why)),
             (settings::DIALOG, "ok" | "cancel") => {
@@ -477,7 +484,10 @@ impl Instrument for MidiPlugin {
                 |_| pluck::Calibration::default(),
                 |b| pluck::Calibration::from_json(&b),
             );
-        Ok(Box::new(play::Player::new(prepare, &sounds, calibration)?))
+        Ok(Box::new(
+            play::Player::new(prepare, &sounds, calibration)?
+                .with_levels(self.window.levels(&picks)),
+        ))
     }
 }
 
@@ -505,9 +515,34 @@ mod ui_tests {
         for (name, _) in window.properties() {
             assert!(dialog.properties.contains(&name), "{name}");
         }
-        for name in ["chosen", "better-sounds", "ok", "cancel"] {
+        for name in ["chosen", "level", "better-sounds", "ok", "cancel"] {
             assert!(dialog.callbacks.iter().any(|p| p == name), "{name}");
         }
+    }
+
+    /// A row's slider is heard at once; Cancel puts the saved level back.
+    #[test]
+    fn a_rows_level_is_heard_at_once_and_cancel_puts_it_back() {
+        let window = settings::Window::new(Host::detached());
+        let levels = window.levels(&Default::default());
+        let drums = settings::Role::Drums;
+        let row = settings::Role::ALL
+            .iter()
+            .position(|&r| r == drums)
+            .unwrap();
+        window.set_level(row, -6.0).unwrap();
+        assert!((levels.gain(drums) - 0.501).abs() < 0.001);
+        assert!(window.set_level(99, 0.0).is_err());
+        let rows = window.properties();
+        let View::List(rows) = &rows.iter().find(|(n, _)| n == "rows").unwrap().1 else {
+            panic!()
+        };
+        let View::Struct(fields) = &rows[row] else {
+            panic!()
+        };
+        assert!(fields.contains(&("level".into(), View::Number(-6.0))));
+        window.finish(false).unwrap();
+        assert_eq!(levels.gain(drums), 1.0);
     }
 
     /// A pick in the window is a draft: Cancel forgets it, and the rows

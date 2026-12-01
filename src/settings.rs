@@ -22,13 +22,14 @@
 //! and picks made meanwhile queued up).
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use oxiguitar_plugin::audio::PreparedTrack;
 use oxiguitar_plugin::serde_json::{Map, Value};
 use oxiguitar_plugin::{Error, Host, InstrumentClass, Tool, Value as View};
 
+use crate::levels::{self, Levels};
 use crate::sets::{self, Found, Kind, Origin};
 
 /// The kinds of track the window picks a set for.
@@ -198,14 +199,19 @@ pub(crate) fn chosen<'a>(
 /// General MIDI set. An SFZ instrument that doesn't name its role plays only
 /// where picked (Mateus, 26 Oct 2026; 4 Nov 2026 for the sets that do).
 /// `found` is best first: the user's before the installed ones, those before
-/// the system's, then the larger before the smaller.
+/// the system's, then the larger before the smaller. Among the sets that
+/// name the role, the lowest `order` plays (the installer's drum kits: the
+/// one it recommends, whichever others are installed too); a set without
+/// one comes after those with one.
 pub(crate) fn automatic(role: Role, found: &[Found]) -> Option<&Found> {
     let named = |f: &&Found| f.info.as_ref().is_some_and(|i| i.roles.contains(&role));
+    let order = |f: &&Found| f.info.as_ref().and_then(|i| i.order).unwrap_or(u32::MAX);
     // A set with several patches plays only its recommended one unpicked.
     found
         .iter()
-        .find(|f| named(f) && f.info.as_ref().is_some_and(|i| i.plays_unpicked(&f.path)))
-        .or_else(|| found.iter().find(named))
+        .filter(|f| named(f) && f.info.as_ref().is_some_and(|i| i.plays_unpicked(&f.path)))
+        .min_by_key(order)
+        .or_else(|| found.iter().filter(named).min_by_key(order))
         .or_else(|| found.iter().find(|f| f.kind != Kind::Sfz))
 }
 
@@ -282,6 +288,9 @@ pub(crate) struct Window {
     /// While the dialog is open and something was picked: the settings as
     /// the dialog has them, which OK writes.
     draft: Mutex<Option<Map<String, Value>>>,
+    /// Each row's level, as heard now: the saved one, or the draft's while
+    /// a slider moves it. Shared with every playing song.
+    levels: Arc<Levels>,
 }
 
 impl Window {
@@ -291,7 +300,17 @@ impl Window {
             checked: Mutex::new(Vec::new()),
             listed: Mutex::new(None),
             draft: Mutex::new(None),
+            levels: Arc::new(Levels::default()),
         }
+    }
+
+    /// The rows' levels for a song to play at: `saved`'s, unless a slider
+    /// in the open window is moving them.
+    pub(crate) fn levels(&self, saved: &Map<String, Value>) -> Arc<Levels> {
+        if self.draft.lock().is_ok_and(|d| d.is_none()) {
+            self.levels.load(saved);
+        }
+        self.levels.clone()
     }
 
     /// The sets the dialog lists: those found when it opened, or now.
@@ -420,6 +439,10 @@ impl Window {
                     ("title".into(), View::String(role.title().into())),
                     ("options".into(), View::List(options)),
                     ("picked".into(), View::Number(picked as f64)),
+                    (
+                        "level".into(),
+                        View::Number(f64::from(levels::saved(&settings, role))),
+                    ),
                 ])
             })
             .collect();
@@ -428,6 +451,8 @@ impl Window {
             |p| p.display().to_string(),
         );
         vec![
+            ("level-min".into(), View::Number(f64::from(levels::RANGE.0))),
+            ("level-max".into(), View::Number(f64::from(levels::RANGE.1))),
             ("only-basic".into(), View::Bool(only_system(&found))),
             ("rows".into(), View::List(rows)),
             ("can-pick".into(), View::Bool(!found.is_empty())),
@@ -478,8 +503,24 @@ impl Window {
         Ok(())
     }
 
-    /// OK writes the picks, if any were made; Cancel (or closing the
-    /// window) forgets them. Either way the window lets go of its list.
+    /// The user moved row `row`'s slider to `db`: heard at once, in the
+    /// song playing now, and kept in the draft for OK.
+    pub(crate) fn set_level(&self, row: usize, db: f32) -> Result<(), Error> {
+        let Some(role) = Role::ALL.get(row).copied() else {
+            return Err(Error::not_found(format!("no row {row}")));
+        };
+        let mut settings = self.current();
+        levels::save(&mut settings, role, db);
+        self.levels.set(role, levels::saved(&settings, role));
+        if let Ok(mut draft) = self.draft.lock() {
+            *draft = Some(settings);
+        }
+        Ok(())
+    }
+
+    /// OK writes the picks and levels, if any were changed; Cancel (or
+    /// closing the window) forgets them, and the levels go back to the
+    /// saved ones. Either way the window lets go of its list.
     pub(crate) fn finish(&self, ok: bool) -> Result<(), Error> {
         let draft = self.draft.lock().ok().and_then(|mut d| d.take());
         if let Ok(mut listed) = self.listed.lock() {
@@ -487,7 +528,11 @@ impl Window {
         }
         match draft {
             Some(settings) if ok => self.host.set_settings(&settings),
-            _ => Ok(()),
+            Some(_) => {
+                self.levels.load(&self.host.settings().unwrap_or_default());
+                Ok(())
+            }
+            None => Ok(()),
         }
     }
 }
@@ -578,6 +623,43 @@ mod tests {
             kind: Kind::Sf2,
             info: None,
         }
+    }
+
+    #[test]
+    fn the_lowest_order_plays_among_sets_of_one_role() {
+        let kit = |name: &str, json: &str| {
+            let mut f = found(name, Origin::Installed);
+            f.kind = Kind::Sfz;
+            f.info = crate::info::Info::parse(json);
+            f
+        };
+        // Found larger first: the MuldjordKit's file happens to be biggest.
+        let sets = [
+            kit("drums/Drum Kit.sfz", r#"{"role": "drums", "order": 2}"#),
+            kit(
+                "naked-drums/Naked Drums GM.sfz",
+                r#"{"role": "drums", "order": 1}"#,
+            ),
+            kit("sm-drums/SM Drums.sfz", r#"{"role": "drums", "order": 0}"#),
+            found("FluidR3_GM.sf2", Origin::System),
+        ];
+        let plays =
+            |sets: &[Found]| automatic(Role::Drums, sets).map(|f| f.path.display().to_string());
+        assert_eq!(plays(&sets).as_deref(), Some("/sets/sm-drums/SM Drums.sfz"));
+        assert_eq!(
+            plays(&sets[..2]).as_deref(),
+            Some("/sets/naked-drums/Naked Drums GM.sfz")
+        );
+        // A set that gives no order comes after those that do.
+        let mine = kit("mine/Kit.sfz", r#"{"role": "drums"}"#);
+        assert_eq!(
+            plays(&[mine.clone(), sets[0].clone()]).as_deref(),
+            Some("/sets/drums/Drum Kit.sfz")
+        );
+        assert_eq!(
+            plays(&[mine, sets[3].clone()]).as_deref(),
+            Some("/sets/mine/Kit.sfz")
+        );
     }
 
     #[test]

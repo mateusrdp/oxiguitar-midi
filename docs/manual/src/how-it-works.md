@@ -26,7 +26,7 @@ A note OxiGuitar says nothing about plays exactly as before. With SoundFonts, no
 
 Those levels, times and tones can be tuned by ear in the picking plugin's **Plugins → Picking…** window. Each time it gets a song ready to play, the MIDI plugin asks the picking plugin for them (its `picking-sound` service); without the picking plugin it plays the numbers above.
 
-The plugin's **Sound Sets** dialog picks one set for each kind of track (clean, overdriven and distorted electric guitars, nylon and steel guitars, basses, drums, everything else). A track's **Sound** section can follow another row or use a set of its own. An `oxiguitar-set.json` file beside a set gives it a short name, a role, a licence and a credit.
+The plugin's **Sound Sets** dialog picks one set for each kind of track (clean, overdriven and distorted electric guitars, nylon and steel guitars, basses, drums, everything else). Every track plays its instrument's row. Each row also has a level slider, from 24 dB quieter to 12 dB louder: sets are recorded at very different levels, and this evens them out. You hear a move at once, even while the song plays, and OK keeps it. An `oxiguitar-set.json` file beside a set gives it a short name, a role, a licence and a credit.
 
 ## The strategy
 
