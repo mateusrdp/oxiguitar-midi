@@ -199,14 +199,19 @@ pub(crate) fn chosen<'a>(
 /// General MIDI set. An SFZ instrument that doesn't name its role plays only
 /// where picked (Mateus, 26 Oct 2026; 4 Nov 2026 for the sets that do).
 /// `found` is best first: the user's before the installed ones, those before
-/// the system's, then the larger before the smaller.
+/// the system's, then the larger before the smaller. Among the sets that
+/// name the role, the lowest `order` plays (the installer's drum kits: the
+/// one it recommends, whichever others are installed too); a set without
+/// one comes after those with one.
 pub(crate) fn automatic(role: Role, found: &[Found]) -> Option<&Found> {
     let named = |f: &&Found| f.info.as_ref().is_some_and(|i| i.roles.contains(&role));
+    let order = |f: &&Found| f.info.as_ref().and_then(|i| i.order).unwrap_or(u32::MAX);
     // A set with several patches plays only its recommended one unpicked.
     found
         .iter()
-        .find(|f| named(f) && f.info.as_ref().is_some_and(|i| i.plays_unpicked(&f.path)))
-        .or_else(|| found.iter().find(named))
+        .filter(|f| named(f) && f.info.as_ref().is_some_and(|i| i.plays_unpicked(&f.path)))
+        .min_by_key(order)
+        .or_else(|| found.iter().filter(named).min_by_key(order))
         .or_else(|| found.iter().find(|f| f.kind != Kind::Sfz))
 }
 
@@ -618,6 +623,43 @@ mod tests {
             kind: Kind::Sf2,
             info: None,
         }
+    }
+
+    #[test]
+    fn the_lowest_order_plays_among_sets_of_one_role() {
+        let kit = |name: &str, json: &str| {
+            let mut f = found(name, Origin::Installed);
+            f.kind = Kind::Sfz;
+            f.info = crate::info::Info::parse(json);
+            f
+        };
+        // Found larger first: the MuldjordKit's file happens to be biggest.
+        let sets = [
+            kit("drums/Drum Kit.sfz", r#"{"role": "drums", "order": 2}"#),
+            kit(
+                "naked-drums/Naked Drums GM.sfz",
+                r#"{"role": "drums", "order": 1}"#,
+            ),
+            kit("sm-drums/SM Drums.sfz", r#"{"role": "drums", "order": 0}"#),
+            found("FluidR3_GM.sf2", Origin::System),
+        ];
+        let plays =
+            |sets: &[Found]| automatic(Role::Drums, sets).map(|f| f.path.display().to_string());
+        assert_eq!(plays(&sets).as_deref(), Some("/sets/sm-drums/SM Drums.sfz"));
+        assert_eq!(
+            plays(&sets[..2]).as_deref(),
+            Some("/sets/naked-drums/Naked Drums GM.sfz")
+        );
+        // A set that gives no order comes after those that do.
+        let mine = kit("mine/Kit.sfz", r#"{"role": "drums"}"#);
+        assert_eq!(
+            plays(&[mine.clone(), sets[0].clone()]).as_deref(),
+            Some("/sets/drums/Drum Kit.sfz")
+        );
+        assert_eq!(
+            plays(&[mine, sets[3].clone()]).as_deref(),
+            Some("/sets/mine/Kit.sfz")
+        );
     }
 
     #[test]
