@@ -4,14 +4,17 @@
 // The MIDI plugin's own UI: the Sound Sets window (Plugins -> MIDI Sound
 // Sets...). The plugin sets every property (src/settings.rs) and hears each
 // pick. A track plays its instrument's row; it has no section of its own
-// (mateusrdp/oxiguitar#353).
+// (mateusrdp/oxiguitar#353). Each row's slider makes every track it plays
+// quieter or louder, heard at once, even while the song plays.
 
-import { Button, ComboBox, Palette, ScrollView } from "std-widgets.slint";
+import { Button, ComboBox, Palette, ScrollView, Slider } from "std-widgets.slint";
 
 export struct Choice {
     title: string,
     options: [string],
     picked: int,
+    // The row's level, in dB.
+    level: float,
 }
 
 component Link inherits Text {
@@ -26,14 +29,19 @@ component Link inherits Text {
 
 export component SoundSetsWindow inherits Window {
     title: "MIDI Sound Sets";
-    preferred-width: 560px;
+    preferred-width: 760px;
     preferred-height: 520px;
     // Whether only the system's basic sets play now.
     in property <bool> only-basic;
     in property <[Choice]> rows;
     in property <bool> can-pick;
     in property <string> folder;
+    // The sliders' range, in dB.
+    in property <float> level-min: -24;
+    in property <float> level-max: 12;
     callback chosen(int, int);
+    // A row's slider moved: its row and its level in dB.
+    callback level(int, float);
     callback better-sounds();
     callback ok();
     callback cancel();
@@ -77,10 +85,26 @@ export component SoundSetsWindow inherits Window {
                         vertical-alignment: center;
                     }
                     ComboBox {
+                        horizontal-stretch: 1;
                         model: row.options;
                         current-index: row.picked;
                         enabled: root.can-pick;
                         selected => { root.chosen(i, self.current-index); }
+                    }
+                    slider := Slider {
+                        width: 140px;
+                        minimum: root.level-min;
+                        maximum: root.level-max;
+                        step: 0.5;
+                        value: row.level;
+                        // Half decibels, so the plugin hears each step once.
+                        changed(v) => { root.level(i, Math.round(v * 2) / 2); }
+                    }
+                    Text {
+                        min-width: 56px;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                        text: (Math.round(slider.value * 2) / 2 > 0 ? "+" : "") + Math.round(slider.value * 2) / 2 + " dB";
                     }
                 }
             }

@@ -22,13 +22,14 @@
 //! and picks made meanwhile queued up).
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use oxiguitar_plugin::audio::PreparedTrack;
 use oxiguitar_plugin::serde_json::{Map, Value};
 use oxiguitar_plugin::{Error, Host, InstrumentClass, Tool, Value as View};
 
+use crate::levels::{self, Levels};
 use crate::sets::{self, Found, Kind, Origin};
 
 /// The kinds of track the window picks a set for.
@@ -282,6 +283,9 @@ pub(crate) struct Window {
     /// While the dialog is open and something was picked: the settings as
     /// the dialog has them, which OK writes.
     draft: Mutex<Option<Map<String, Value>>>,
+    /// Each row's level, as heard now: the saved one, or the draft's while
+    /// a slider moves it. Shared with every playing song.
+    levels: Arc<Levels>,
 }
 
 impl Window {
@@ -291,7 +295,17 @@ impl Window {
             checked: Mutex::new(Vec::new()),
             listed: Mutex::new(None),
             draft: Mutex::new(None),
+            levels: Arc::new(Levels::default()),
         }
+    }
+
+    /// The rows' levels for a song to play at: `saved`'s, unless a slider
+    /// in the open window is moving them.
+    pub(crate) fn levels(&self, saved: &Map<String, Value>) -> Arc<Levels> {
+        if self.draft.lock().is_ok_and(|d| d.is_none()) {
+            self.levels.load(saved);
+        }
+        self.levels.clone()
     }
 
     /// The sets the dialog lists: those found when it opened, or now.
@@ -420,6 +434,10 @@ impl Window {
                     ("title".into(), View::String(role.title().into())),
                     ("options".into(), View::List(options)),
                     ("picked".into(), View::Number(picked as f64)),
+                    (
+                        "level".into(),
+                        View::Number(f64::from(levels::saved(&settings, role))),
+                    ),
                 ])
             })
             .collect();
@@ -428,6 +446,8 @@ impl Window {
             |p| p.display().to_string(),
         );
         vec![
+            ("level-min".into(), View::Number(f64::from(levels::RANGE.0))),
+            ("level-max".into(), View::Number(f64::from(levels::RANGE.1))),
             ("only-basic".into(), View::Bool(only_system(&found))),
             ("rows".into(), View::List(rows)),
             ("can-pick".into(), View::Bool(!found.is_empty())),
@@ -478,8 +498,24 @@ impl Window {
         Ok(())
     }
 
-    /// OK writes the picks, if any were made; Cancel (or closing the
-    /// window) forgets them. Either way the window lets go of its list.
+    /// The user moved row `row`'s slider to `db`: heard at once, in the
+    /// song playing now, and kept in the draft for OK.
+    pub(crate) fn set_level(&self, row: usize, db: f32) -> Result<(), Error> {
+        let Some(role) = Role::ALL.get(row).copied() else {
+            return Err(Error::not_found(format!("no row {row}")));
+        };
+        let mut settings = self.current();
+        levels::save(&mut settings, role, db);
+        self.levels.set(role, levels::saved(&settings, role));
+        if let Ok(mut draft) = self.draft.lock() {
+            *draft = Some(settings);
+        }
+        Ok(())
+    }
+
+    /// OK writes the picks and levels, if any were changed; Cancel (or
+    /// closing the window) forgets them, and the levels go back to the
+    /// saved ones. Either way the window lets go of its list.
     pub(crate) fn finish(&self, ok: bool) -> Result<(), Error> {
         let draft = self.draft.lock().ok().and_then(|mut d| d.take());
         if let Ok(mut listed) = self.listed.lock() {
@@ -487,7 +523,11 @@ impl Window {
         }
         match draft {
             Some(settings) if ok => self.host.set_settings(&settings),
-            _ => Ok(()),
+            Some(_) => {
+                self.levels.load(&self.host.settings().unwrap_or_default());
+                Ok(())
+            }
+            None => Ok(()),
         }
     }
 }
