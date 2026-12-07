@@ -18,11 +18,15 @@
 //! - **Vibrato** is a pitch curve of our own on top: 30 cents at 5.5 Hz
 //!   for the fretting hand's, 60 cents at 4.5 Hz for the whammy bar's,
 //!   reaching full depth over its first 0.1 s.
-//! - **Hammer-ons, pull-offs, legato slides and trills** (notes not
-//!   picked) carry on the note sounding on their string, bent to their
-//!   pitch, instead of starting a new one: the string keeps ringing, as it
-//!   does, with no new attack. Where there is none (or it is more than 24
-//!   semitones away), the note starts softer.
+//! - **Hammer-ons, pull-offs, trills and ornaments** (notes not picked
+//!   that change the string's pitch) strike the string again, at 70 % of
+//!   their velocity: the finger hammering or pulling sets the string
+//!   going, so every change of note has an attack (mateusrdp/oxiguitar#385;
+//!   carried on with no attack, a trill sounded slid). A **legato slide**
+//!   or a bend arriving at the next note's pitch carries on the note
+//!   sounding on its string instead, bent to the new note: the string
+//!   keeps ringing, as it does. Where nothing rings (or it is more than 24
+//!   semitones away), the note starts softer too.
 //! - **Palm mutes** are the set's own note under a palm (`palm.rs`): a
 //!   low-pass falling from the pick's click to a few harmonics of the
 //!   note, and a level falling to −60 dB in 0.69 s. A track's palm mutes
@@ -115,8 +119,22 @@ pub(crate) fn vibrato_of(note: &RtNote) -> Option<(f64, f64)> {
 /// against the written one.
 const DEAD: (f64, f32) = (0.03, 0.6);
 
-/// A note not picked with nothing to carry on starts this much softer.
+/// A note not picked that strikes its string (a hammer-on, a pull-off, or
+/// one with nothing to carry on) starts this much softer: chosen by ear
+/// against 85 % and against no new attack (Mateus, mateusrdp/oxiguitar#385).
 const UNPICKED: f32 = 0.7;
+
+/// How near, in cents, a ringing string must already sound to a note not
+/// picked for that note to carry it on: a legato slide or a bend arrives
+/// at the new pitch, while a hammer-on or a pull-off jumps to it.
+const ARRIVED: f64 = 50.0;
+
+/// Whether a string sounding `ringing` cents has reached a note not picked
+/// at `target` cents (from the same key), so it carries on rather than
+/// striking the string again.
+pub(crate) fn arrived(ringing: f64, target: f64) -> bool {
+    (ringing - target).abs() < ARRIVED
+}
 
 /// A fade's quietest point: −60 dB.
 const FADE_FLOOR: f64 = 0.001;
@@ -507,7 +525,7 @@ fn sampler_note_on(
         Asked::Legato => m.legato,
         _ => None,
     });
-    if what == Asked::Legato && strings && articulation.is_none() && sampler.carry(&n) {
+    if what == Asked::Legato && strings && articulation.is_none() && sampler.carry(&n, pitch) {
         return;
     }
     // Dead notes softer as on the SoundFont path, whoever plays them: a
@@ -751,7 +769,8 @@ impl Player {
             _ => f64::INFINITY,
         };
         let damped = muted.then_some(note.start);
-        // Not picked: carry on the note sounding on the string.
+        // Not picked, where the string already sounds its pitch (a legato
+        // slide's end): carry on the note sounding on the string.
         if on_string && note.attack == attack::LEGATO {
             let base = self
                 .sounding
@@ -760,7 +779,11 @@ impl Player {
                 .find(|s| s.track == note.track as u16 && s.channel == channel);
             if let Some(s) = base {
                 let offset = (f64::from(note.key) - f64::from(s.key)) * 100.0;
-                if offset.abs() <= BEND_RANGE * 100.0 {
+                let target = offset + cents_at(run(pitch, note), note.start);
+                let reached = track.channels[usize::from(channel)].voice.is_some_and(|v| {
+                    arrived(v.offset + cents_at(run(pitch, &v.note), note.start), target)
+                });
+                if offset.abs() <= BEND_RANGE * 100.0 && reached {
                     s.id = note.id;
                     s.held = false;
                     let c = &mut track.channels[usize::from(channel)];
@@ -1272,19 +1295,53 @@ mod tests {
         assert!((high - 880.0).abs() < 20.0, "{high}");
     }
 
-    #[test]
-    fn a_hammer_on_carries_on_the_strings_note() {
+    /// A, then a note not picked a tone up, B, at 0.2 s; with `slide`,
+    /// A slides up to B over its last tenth of a second first.
+    fn a_then_b_not_picked(slide: bool) -> (Vec<(f64, RtEvent)>, Vec<PitchPoint>) {
         let mut a = note(1, 1, 69);
         a.end = 0.2;
+        let mut pitch = Vec::new();
+        if slide {
+            pitch = vec![
+                PitchPoint {
+                    time: 0.1,
+                    cents: 0,
+                },
+                PitchPoint {
+                    time: 0.2,
+                    cents: 200,
+                },
+            ];
+            a.pitch_len = 2;
+        }
         let mut b = note(2, 1, 71);
         b.start = 0.2;
         b.end = 0.5;
         b.attack = attack::LEGATO;
-        let (sound, p) = play(&[(0.0, on(a)), (0.2, off(a)), (0.2, on(b))], &[], 0.45, 29);
+        (vec![(0.0, on(a)), (0.2, off(a)), (0.2, on(b))], pitch)
+    }
+
+    #[test]
+    fn a_hammer_on_strikes_the_string_again_softer() {
+        let (script, pitch) = a_then_b_not_picked(false);
+        let (sound, p) = play(&script, &pitch, 0.45, 29);
         let s: Vec<_> = p.sounding.iter().flatten().collect();
         assert_eq!(s.len(), 1);
+        // A note of its own at its key (#385): a trill's or a mordent's
+        // notes each have an attack, not one ringing note bent about.
+        assert_eq!((s[0].id, s[0].key), (2, 71));
+        let up = hz(&sound, 0.25, 0.45);
+        assert!((up - 493.9).abs() < 15.0, "{up}");
+    }
+
+    #[test]
+    fn a_legato_slide_carries_on_the_strings_note() {
+        let (script, pitch) = a_then_b_not_picked(true);
+        let (sound, p) = play(&script, &pitch, 0.45, 29);
+        let s: Vec<_> = p.sounding.iter().flatten().collect();
+        assert_eq!(s.len(), 1);
+        // The slide reached B: the same voice goes on, a tone up.
         assert_eq!((s[0].id, s[0].key), (2, 69));
-        // The same voice, a tone up: 440 Hz times 2^(2/12).
         let up = hz(&sound, 0.25, 0.45);
         assert!((up - 493.9).abs() < 15.0, "{up}");
         // No new attack: no silence and no jump in level at the change.
@@ -1741,36 +1798,42 @@ mod tests {
         assert!((louder / plain - 1.995).abs() < 0.01, "{plain} {louder}");
     }
 
-    fn voices(p: &Player) -> usize {
-        match &p.tracks[0] {
-            Part::Sampler { sampler, .. } => sampler.sounding(),
-            Part::Synth(_) => 0,
-        }
-    }
-
     const SINE_GUITAR: &str =
         "<region> sample=sine.wav pitch_keycenter=69 lokey=30 hikey=100 ampeg_release=0.01";
 
-    #[test]
-    fn an_sfz_hammer_on_carries_on_the_ringing_string() {
-        let mut a = note(1, 1, 69);
-        a.end = 0.5;
-        let mut b = note(2, 1, 71);
-        b.start = 0.5;
-        b.end = 1.0;
-        b.attack = attack::LEGATO;
-        let script = [(0.0, on(a)), (0.5, off(a)), (0.5, on(b)), (1.0, off(b))];
+    /// What an SFZ guitar of a sine does with `a_then_b_not_picked`: its
+    /// sound, and whether B carried A's voice on.
+    fn sfz_a_then_b(slide: bool) -> (Vec<f32>, bool) {
+        let (script, pitch) = a_then_b_not_picked(slide);
         let sound = sfz(
             "/s/guitar.sfz",
             SINE_GUITAR,
             vec![("sine.wav", sine_sample(0.5))],
         );
-        let (out, p) = play_with(&script, &[], 0.9, guitar(), sound);
-        assert_eq!(voices(&p), 1, "carried on, not started again");
-        let f = hz(&out, 0.6, 0.9);
+        let (out, p) = play_with(&script, &pitch, 0.45, guitar(), sound);
+        let carried = match &p.tracks[0] {
+            Part::Sampler { sampler, .. } => sampler.carried_from(69),
+            Part::Synth(_) => false,
+        };
+        (out, carried)
+    }
+
+    #[test]
+    fn an_sfz_hammer_on_strikes_the_string_again_softer() {
+        let (out, carried) = sfz_a_then_b(false);
+        assert!(!carried, "struck again, not carried on (#385)");
+        let f = hz(&out, 0.25, 0.45);
+        assert!((f - 493.9).abs() < 4.0, "{f}");
+    }
+
+    #[test]
+    fn an_sfz_legato_slide_carries_on_the_ringing_string() {
+        let (out, carried) = sfz_a_then_b(true);
+        assert!(carried, "carried on, not started again");
+        let f = hz(&out, 0.25, 0.45);
         assert!((f - 493.9).abs() < 4.0, "{f}");
         // No gap and no new attack where it carries on.
-        assert!(peak(&out, 0.49, 0.51) > 0.15, "{}", peak(&out, 0.49, 0.51));
+        assert!(peak(&out, 0.19, 0.21) > 0.15, "{}", peak(&out, 0.19, 0.21));
     }
 
     #[test]

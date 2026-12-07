@@ -6,6 +6,16 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-07
+
+### Changed
+
+- **Hammer-ons, pull-offs, trills and ornaments have an attack** (mateusrdp/oxiguitar#385). Each of these notes strikes its string again at 70 % of its velocity, as the finger hammering on or pulling off does, instead of bending the note already ringing to the new pitch with no attack, which made a trill or a mordent sound slid. A legato slide or a bend that has already brought the string to the next note's pitch still carries the ringing note on. Sets that recorded their own hammer-ons (Black and Green) play those, as before.
+
+### Security
+
+- **serde_json 1.0.157** (RUSTSEC-2026-0649, RUSTSEC-2026-0650): a JSON value from untrusted input could overflow the stack, and a `RawValue` read from a map skipped validation.
+
 ## [0.8.2] - 2026-12-07
 
 ### Added
