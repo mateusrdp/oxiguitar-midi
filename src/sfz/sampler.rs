@@ -939,8 +939,10 @@ impl Sampler {
 
     /// Carries on the note sounding on `note`'s string as `note` (a note
     /// not picked): its voices go on, bent to the new note's pitch, with
-    /// no new attack. False when nothing sounds there to carry on.
-    pub(crate) fn carry(&mut self, note: &RtNote) -> bool {
+    /// no new attack. False when nothing sounds there to carry on, or when
+    /// it doesn't sound `note`'s pitch already (a hammer-on or a pull-off,
+    /// which strikes the string: [`super::super::play::arrived`]).
+    pub(crate) fn carry(&mut self, note: &RtNote, pitch: &[PitchPoint]) -> bool {
         if note.string == 0 {
             return false;
         }
@@ -954,6 +956,20 @@ impl Sampler {
         let Some(old) = self.held[slot] else {
             return false;
         };
+        let run = super::super::play::run;
+        let reached = self
+            .voices
+            .iter()
+            .find(|v| v.active && v.note.id == old.id && !v.released)
+            .is_some_and(|v| {
+                let ringing = cents_at(run(pitch, &v.note), note.start) + v.carried;
+                let target = (f64::from(note.key) - f64::from(v.key)) * 100.0
+                    + cents_at(run(pitch, note), note.start);
+                super::super::play::arrived(ringing, target)
+            });
+        if !reached {
+            return false;
+        }
         let mut any = false;
         for v in self
             .voices
@@ -1704,6 +1720,15 @@ impl Sampler {
     #[cfg(test)]
     pub(crate) fn sounding(&self) -> usize {
         self.voices.iter().filter(|v| v.active).count()
+    }
+
+    /// Whether a voice started at `key` now plays another note (carried
+    /// on), for tests.
+    #[cfg(test)]
+    pub(crate) fn carried_from(&self, key: u8) -> bool {
+        self.voices
+            .iter()
+            .any(|v| v.active && !v.released && v.key == key && v.note.key != key)
     }
 }
 
