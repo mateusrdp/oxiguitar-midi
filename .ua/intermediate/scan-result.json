@@ -1,6 +1,5 @@
 {
-  "scriptCompleted": true,
-  "contentDigest": "a849e8a99febf637fa6581a9fb57c1a23120d3c120853118bcb4ef2f25edca52",
+  "contentDigest": "5aba0b44147ec9a0de0d23bc0a1dccc14a7ea98dd02e82b5830591e2c28b9197",
   "files": [
     {
       "path": ".github/dependabot.yml",
@@ -47,7 +46,7 @@
     {
       "path": "CHANGELOG.md",
       "language": "markdown",
-      "sizeLines": 174,
+      "sizeLines": 178,
       "fileCategory": "docs"
     },
     {
@@ -373,26 +372,121 @@
   "filteredByIgnore": 0,
   "estimatedComplexity": "moderate",
   "failures": [],
-  "stats": {
-    "filesScanned": 61,
-    "byCategory": {
-      "config": 8,
-      "docs": 15,
-      "infra": 5,
-      "script": 2,
-      "code": 31
-    },
-    "byLanguage": {
-      "yaml": 6,
-      "markdown": 15,
-      "toml": 5,
-      "shell": 2,
-      "flac": 2,
-      "ogg": 1,
-      "json": 2,
-      "python": 1,
-      "rust": 26,
-      "slint": 1
-    }
-  }
+  "importMap": {
+    ".github/dependabot.yml": [],
+    ".github/pull_request_template.md": [],
+    ".github/workflows/ci.yml": [],
+    ".github/workflows/docs.yml": [],
+    ".github/workflows/listening.yml": [],
+    ".github/workflows/publish.yml": [],
+    ".github/workflows/release.yml": [],
+    "CHANGELOG.md": [],
+    "CLAUDE.md": [],
+    "CONTRIBUTING.md": [],
+    "Cargo.toml": [],
+    "README.md": [],
+    "build-oxp.sh": [],
+    "clippy.toml": [],
+    "deny.toml": [],
+    "docs/manual/book.toml": [],
+    "docs/manual/src/README.md": [],
+    "docs/manual/src/SUMMARY.md": [],
+    "docs/manual/src/credits.md": [],
+    "docs/manual/src/features.md": [],
+    "docs/manual/src/how-it-works.md": [],
+    "docs/manual/src/install.md": [],
+    "docs/manual/src/requirements.md": [],
+    "docs/manual/src/testing.md": [],
+    "docs/manual/src/use-cases.md": [],
+    "fixtures/sfz/README.md": [],
+    "fixtures/sfz/sine-16.flac": [],
+    "fixtures/sfz/sine-24.flac": [],
+    "fixtures/sfz/sine.ogg": [],
+    "manifest.json": [],
+    "rustfmt.toml": [],
+    "scripts/apt-install.sh": [],
+    "scripts/test-all.py": [],
+    "src/biquad.rs": [],
+    "src/dls.rs": [
+      "src/riff.rs",
+      "src/sf2.rs"
+    ],
+    "src/info.rs": [
+      "src/settings.rs"
+    ],
+    "src/levels.rs": [
+      "src/settings.rs"
+    ],
+    "src/lib.rs": [
+      "src/biquad.rs",
+      "src/dls.rs",
+      "src/info.rs",
+      "src/levels.rs",
+      "src/links.rs",
+      "src/palm.rs",
+      "src/play.rs",
+      "src/pluck.rs",
+      "src/riff.rs",
+      "src/sets.rs",
+      "src/settings.rs",
+      "src/sf2.rs",
+      "src/sf3.rs",
+      "src/sfz/mod.rs"
+    ],
+    "src/links.rs": [],
+    "src/palm.rs": [
+      "src/biquad.rs"
+    ],
+    "src/play.rs": [
+      "src/levels.rs",
+      "src/palm.rs",
+      "src/pluck.rs",
+      "src/settings.rs",
+      "src/sfz/maps.rs",
+      "src/sfz/sampler.rs"
+    ],
+    "src/pluck.rs": [
+      "src/biquad.rs"
+    ],
+    "src/riff.rs": [],
+    "src/sets.rs": [],
+    "src/settings.rs": [
+      "src/levels.rs",
+      "src/sets.rs"
+    ],
+    "src/sf2.rs": [],
+    "src/sf3.rs": [
+      "src/riff.rs"
+    ],
+    "src/sfz/instrument.rs": [],
+    "src/sfz/maps.rs": [],
+    "src/sfz/mod.rs": [
+      "src/sfz/instrument.rs",
+      "src/sfz/maps.rs",
+      "src/sfz/region.rs",
+      "src/sfz/sample.rs",
+      "src/sfz/sampler.rs",
+      "src/sfz/sinc.rs",
+      "src/sfz/text.rs"
+    ],
+    "src/sfz/region.rs": [],
+    "src/sfz/sample.rs": [],
+    "src/sfz/sampler.rs": [
+      "src/biquad.rs",
+      "src/palm.rs",
+      "src/pluck.rs"
+    ],
+    "src/sfz/sinc.rs": [],
+    "src/sfz/text.rs": [],
+    "tests/contract.rs": [],
+    "tests/dialog.rs": [],
+    "tests/no_sets.rs": [],
+    "tests/realtime.rs": [],
+    "tests/suite.json": [],
+    "ui/midi.slint": []
+  },
+  "name": "oxiguitar-midi",
+  "description": "No description available",
+  "languages": [],
+  "frameworks": []
 }
