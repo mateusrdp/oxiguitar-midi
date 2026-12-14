@@ -3,21 +3,23 @@
   "project": {
     "name": "oxiguitar-midi",
     "languages": [
-      "rust",
-      "yaml",
+      "flac",
+      "json",
       "markdown",
-      "toml",
-      "shell",
+      "ogg",
       "python",
+      "rust",
+      "shell",
       "slint",
-      "json"
+      "toml",
+      "yaml"
     ],
     "frameworks": [
       "Slint"
     ],
     "description": "The MIDI plugin for OxiGuitar: plays every track with a sound set — SoundFont (.sf2, .sf3), DLS (.dls) or SFZ (.sfz) — the one picked in the Sound Sets window or else the best the system has. DLS and SF3 are converted to SoundFont 2 for rustysynth; the SFZ player is the plugin's own, with sfizz's behaviour as the reference. Shipped as midi.oxp and loaded by OxiGuitar.",
-    "analyzedAt": "2026-12-11T06:51:46.000Z",
-    "gitCommitHash": "89e333c8915d9eff8a5a5b43b55bd106f4ea5a5c"
+    "analyzedAt": "2026-12-14T13:03:46.428Z",
+    "gitCommitHash": "5215778bdbe0cd84b2715dcfad85009cc0d00a1b"
   },
   "nodes": [
     {
@@ -158,19 +160,6 @@
         "configuration",
         "rust",
         "formatting"
-      ],
-      "complexity": "simple"
-    },
-    {
-      "id": "document:CHANGELOG.md",
-      "type": "document",
-      "name": "CHANGELOG.md",
-      "filePath": "CHANGELOG.md",
-      "summary": "Every notable change, Keep a Changelog format and Semantic Versioning, newest first. 0.8.4 (2026-12-07): hammer-ons, pull-offs, trills and ornaments now strike their string again at 70 % of velocity instead of bending the ringing note with no attack (mateusrdp/oxiguitar#385), and serde_json 1.0.157 for two stack-overflow and validation advisories. Earlier releases cover the Sound Sets rows and levels, the installer's drum kits, the SFZ player and the manifest's manual key.",
-      "tags": [
-        "documentation",
-        "changelog",
-        "releases"
       ],
       "complexity": "simple"
     },
@@ -4267,6 +4256,19 @@
         "includes"
       ],
       "complexity": "simple"
+    },
+    {
+      "id": "document:CHANGELOG.md",
+      "type": "document",
+      "name": "CHANGELOG.md",
+      "filePath": "CHANGELOG.md",
+      "summary": "Every notable change, Keep a Changelog format and Semantic Versioning, newest first. [Unreleased] holds a pending fix: serde 1.0.230, because the serde 1.0.229 we used was yanked from crates.io. 0.8.4 (2026-12-07): hammer-ons, pull-offs, trills and ornaments now strike their string again at 70 % of velocity instead of bending the ringing note with no attack (mateusrdp/oxiguitar#385), and serde_json 1.0.157 for two stack-overflow and validation advisories. Earlier releases cover the Sound Sets rows and levels, the installer's drum kits, the SFZ player and the manifest's manual key.",
+      "tags": [
+        "documentation",
+        "changelog",
+        "releases"
+      ],
+      "complexity": "simple"
     }
   ],
   "edges": [
@@ -4317,7 +4319,7 @@
       "target": "pipeline:.github/workflows/publish.yml",
       "type": "triggers",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "config:Cargo.toml",
@@ -4387,84 +4389,84 @@
       "target": "function:build-oxp.sh:build",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:build-oxp.sh",
       "target": "function:build-oxp.sh:pack",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/README.md",
       "target": "document:docs/manual/src/use-cases.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/README.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/credits.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/features.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/how-it-works.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/install.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/requirements.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/testing.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/SUMMARY.md",
       "target": "document:docs/manual/src/use-cases.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/features.md",
       "target": "document:docs/manual/src/testing.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/features.md",
@@ -4653,14 +4655,14 @@
       "target": "document:docs/manual/src/features.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/how-it-works.md",
       "target": "document:docs/manual/src/testing.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/how-it-works.md",
@@ -4702,7 +4704,7 @@
       "target": "document:docs/manual/src/features.md",
       "type": "references",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "document:docs/manual/src/testing.md",
@@ -4717,13 +4719,6 @@
       "type": "configures",
       "direction": "forward",
       "weight": 0.6
-    },
-    {
-      "source": "document:.github/pull_request_template.md",
-      "target": "document:CHANGELOG.md",
-      "type": "references",
-      "direction": "forward",
-      "weight": 1.0
     },
     {
       "source": "document:fixtures/sfz/README.md",
@@ -4751,196 +4746,196 @@
       "target": "function:scripts/apt-install.sh:rotate_mirrors",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/apt-install.sh",
       "target": "function:scripts/apt-install.sh:watched_apt",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "class:scripts/test-all.py:Cargo",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "class:scripts/test-all.py:Out",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:build_plugin_files",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:cache_dir",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:cargo_with_progress",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:check_features",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:corpus_through_core",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:describe_corpus",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:env_info",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:fetch_readers",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:info_text",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:latest_core_tag",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:main",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:pack_plugin",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:parse_features",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:plugin_names",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:prepare_core",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:run_capture",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:run_contract",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:run_setup",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:run_stage",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:stream",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:tail",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:this_os",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:scripts/test-all.py",
       "target": "function:scripts/test-all.py:write_summary",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/biquad.rs",
       "target": "class:src/biquad.rs:Biquad",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/biquad.rs",
@@ -4954,7 +4949,7 @@
       "target": "class:src/biquad.rs:Coefficients",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/biquad.rs",
@@ -4968,7 +4963,7 @@
       "target": "class:src/biquad.rs:Shape",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/biquad.rs",
@@ -4982,7 +4977,7 @@
       "target": "function:src/biquad.rs:coefficients",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/biquad.rs",
@@ -4996,7 +4991,7 @@
       "target": "function:src/biquad.rs:run",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/biquad.rs",
@@ -5007,24 +5002,10 @@
     },
     {
       "source": "file:src/dls.rs",
-      "target": "file:src/riff.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/dls.rs",
-      "target": "file:src/sf2.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/dls.rs",
       "target": "function:src/dls.rs:to_sf2",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/dls.rs",
@@ -5038,7 +5019,7 @@
       "target": "class:src/info.rs:Info",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/info.rs",
@@ -5049,17 +5030,10 @@
     },
     {
       "source": "file:src/info.rs",
-      "target": "file:src/settings.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/info.rs",
       "target": "function:src/info.rs:of",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/info.rs",
@@ -5073,7 +5047,7 @@
       "target": "function:src/info.rs:parse",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/info.rs",
@@ -5087,7 +5061,7 @@
       "target": "function:src/info.rs:plays_unpicked",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/info.rs",
@@ -5101,7 +5075,7 @@
       "target": "function:src/info.rs:short_label",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/info.rs",
@@ -5115,7 +5089,7 @@
       "target": "class:src/levels.rs:Levels",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/levels.rs",
@@ -5126,17 +5100,10 @@
     },
     {
       "source": "file:src/levels.rs",
-      "target": "file:src/settings.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/levels.rs",
       "target": "function:src/levels.rs:clamp",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/levels.rs",
@@ -5150,7 +5117,7 @@
       "target": "function:src/levels.rs:gain",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/levels.rs",
@@ -5164,7 +5131,7 @@
       "target": "function:src/levels.rs:load",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/levels.rs",
@@ -5178,7 +5145,7 @@
       "target": "function:src/levels.rs:save",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/levels.rs",
@@ -5192,7 +5159,7 @@
       "target": "function:src/levels.rs:saved",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/levels.rs",
@@ -5206,7 +5173,7 @@
       "target": "function:src/levels.rs:set",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/levels.rs",
@@ -5220,7 +5187,7 @@
       "target": "class:src/lib.rs:MidiPlugin",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/lib.rs",
@@ -5228,104 +5195,6 @@
       "type": "exports",
       "direction": "forward",
       "weight": 0.8
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/biquad.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/dls.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/info.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/levels.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/links.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/palm.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/play.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/pluck.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/riff.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/sets.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/settings.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/sf2.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/sf3.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/lib.rs",
-      "target": "file:src/sfz/mod.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
     },
     {
       "source": "file:src/lib.rs",
@@ -5346,7 +5215,7 @@
       "target": "function:src/lib.rs:playable",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/lib.rs",
@@ -5360,7 +5229,7 @@
       "target": "function:src/lib.rs:user_folder",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/lib.rs",
@@ -5374,7 +5243,7 @@
       "target": "function:src/links.rs:open",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/links.rs",
@@ -5388,7 +5257,7 @@
       "target": "class:src/palm.rs:Mute",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/palm.rs",
@@ -5399,17 +5268,10 @@
     },
     {
       "source": "file:src/palm.rs",
-      "target": "file:src/biquad.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/palm.rs",
       "target": "function:src/palm.rs:advance",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/palm.rs",
@@ -5423,7 +5285,7 @@
       "target": "function:src/palm.rs:gain",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/palm.rs",
@@ -5437,7 +5299,7 @@
       "target": "function:src/palm.rs:level",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/palm.rs",
@@ -5451,7 +5313,7 @@
       "target": "function:src/palm.rs:new",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/palm.rs",
@@ -5465,7 +5327,7 @@
       "target": "function:src/palm.rs:run",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/palm.rs",
@@ -5479,7 +5341,7 @@
       "target": "function:src/palm.rs:strike",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/palm.rs",
@@ -5493,7 +5355,7 @@
       "target": "class:src/play.rs:Player",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/play.rs",
@@ -5507,7 +5369,7 @@
       "target": "class:src/play.rs:Sound",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/play.rs",
@@ -5518,59 +5380,10 @@
     },
     {
       "source": "file:src/play.rs",
-      "target": "file:src/levels.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/play.rs",
-      "target": "file:src/palm.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/play.rs",
-      "target": "file:src/pluck.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/play.rs",
-      "target": "file:src/settings.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/play.rs",
-      "target": "file:src/sfz/maps.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/play.rs",
-      "target": "file:src/sfz/mod.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/play.rs",
-      "target": "file:src/sfz/sampler.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/play.rs",
       "target": "function:src/play.rs:arrived",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/play.rs",
@@ -5584,7 +5397,7 @@
       "target": "function:src/play.rs:new",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/play.rs",
@@ -5598,7 +5411,7 @@
       "target": "function:src/play.rs:run",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/play.rs",
@@ -5612,7 +5425,7 @@
       "target": "function:src/play.rs:vibrato_of",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/play.rs",
@@ -5626,7 +5439,7 @@
       "target": "function:src/play.rs:with_levels",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/play.rs",
@@ -5640,7 +5453,7 @@
       "target": "class:src/pluck.rs:Calibration",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5654,7 +5467,7 @@
       "target": "class:src/pluck.rs:Pluck",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5668,7 +5481,7 @@
       "target": "class:src/pluck.rs:Strike",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5682,7 +5495,7 @@
       "target": "class:src/pluck.rs:Tick",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5696,7 +5509,7 @@
       "target": "class:src/pluck.rs:Tone",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5710,7 +5523,7 @@
       "target": "class:src/pluck.rs:ToneFilter",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5721,17 +5534,10 @@
     },
     {
       "source": "file:src/pluck.rs",
-      "target": "file:src/biquad.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/pluck.rs",
       "target": "function:src/pluck.rs:add",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5745,7 +5551,7 @@
       "target": "function:src/pluck.rs:from_json",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5759,7 +5565,7 @@
       "target": "function:src/pluck.rs:listen",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5773,7 +5579,7 @@
       "target": "function:src/pluck.rs:new",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5787,7 +5593,7 @@
       "target": "function:src/pluck.rs:of",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5801,7 +5607,7 @@
       "target": "function:src/pluck.rs:onset",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5815,7 +5621,7 @@
       "target": "function:src/pluck.rs:recorded_with_fingers",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5829,7 +5635,7 @@
       "target": "function:src/pluck.rs:run",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5843,7 +5649,7 @@
       "target": "function:src/pluck.rs:strike",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/pluck.rs",
@@ -5857,7 +5663,7 @@
       "target": "class:src/riff.rs:Chunk",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5871,7 +5677,7 @@
       "target": "function:src/riff.rs:chunks",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5885,7 +5691,7 @@
       "target": "function:src/riff.rs:find",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5899,7 +5705,7 @@
       "target": "function:src/riff.rs:find_list",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5913,7 +5719,7 @@
       "target": "function:src/riff.rs:form",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5927,7 +5733,7 @@
       "target": "function:src/riff.rs:i32_at",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5941,7 +5747,7 @@
       "target": "function:src/riff.rs:invalid",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5955,7 +5761,7 @@
       "target": "function:src/riff.rs:list",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5969,7 +5775,7 @@
       "target": "function:src/riff.rs:show",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5983,7 +5789,7 @@
       "target": "function:src/riff.rs:u16_at",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -5997,7 +5803,7 @@
       "target": "function:src/riff.rs:u32_at",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/riff.rs",
@@ -6011,7 +5817,7 @@
       "target": "class:src/sets.rs:Found",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sets.rs",
@@ -6025,7 +5831,7 @@
       "target": "class:src/sets.rs:Kind",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sets.rs",
@@ -6039,7 +5845,7 @@
       "target": "class:src/sets.rs:Origin",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sets.rs",
@@ -6050,24 +5856,10 @@
     },
     {
       "source": "file:src/sets.rs",
-      "target": "file:src/info.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sets.rs",
-      "target": "file:src/sfz/text.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sets.rs",
       "target": "function:src/sets.rs:find",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sets.rs",
@@ -6081,7 +5873,7 @@
       "target": "function:src/sets.rs:installed_places",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sets.rs",
@@ -6095,7 +5887,7 @@
       "target": "function:src/sets.rs:of",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sets.rs",
@@ -6109,7 +5901,7 @@
       "target": "function:src/sets.rs:system_places",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sets.rs",
@@ -6123,7 +5915,7 @@
       "target": "class:src/settings.rs:Role",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6137,7 +5929,7 @@
       "target": "class:src/settings.rs:Window",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6145,34 +5937,6 @@
       "type": "exports",
       "direction": "forward",
       "weight": 0.8
-    },
-    {
-      "source": "file:src/settings.rs",
-      "target": "file:src/levels.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/settings.rs",
-      "target": "file:src/lib.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/settings.rs",
-      "target": "file:src/sets.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/settings.rs",
-      "target": "file:src/sfz/text.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
     },
     {
       "source": "file:src/settings.rs",
@@ -6186,7 +5950,7 @@
       "target": "function:src/settings.rs:automatic",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6200,7 +5964,7 @@
       "target": "function:src/settings.rs:choose",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6214,7 +5978,7 @@
       "target": "function:src/settings.rs:chosen",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6228,7 +5992,7 @@
       "target": "function:src/settings.rs:finish",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6242,7 +6006,7 @@
       "target": "function:src/settings.rs:found",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6256,7 +6020,7 @@
       "target": "function:src/settings.rs:from_key",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6270,7 +6034,7 @@
       "target": "function:src/settings.rs:key",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6284,7 +6048,7 @@
       "target": "function:src/settings.rs:label",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6298,7 +6062,7 @@
       "target": "function:src/settings.rs:levels",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6312,7 +6076,7 @@
       "target": "function:src/settings.rs:new",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6326,7 +6090,7 @@
       "target": "function:src/settings.rs:of",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6340,7 +6104,7 @@
       "target": "function:src/settings.rs:of_key",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6354,7 +6118,7 @@
       "target": "function:src/settings.rs:only_basic",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6368,7 +6132,7 @@
       "target": "function:src/settings.rs:properties",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6382,7 +6146,7 @@
       "target": "function:src/settings.rs:set_level",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6396,7 +6160,7 @@
       "target": "function:src/settings.rs:title",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/settings.rs",
@@ -6410,7 +6174,7 @@
       "target": "class:src/sf2.rs:Instrument",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf2.rs",
@@ -6424,7 +6188,7 @@
       "target": "class:src/sf2.rs:Preset",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf2.rs",
@@ -6438,7 +6202,7 @@
       "target": "class:src/sf2.rs:Sample",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf2.rs",
@@ -6452,7 +6216,7 @@
       "target": "class:src/sf2.rs:Sf2",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf2.rs",
@@ -6466,7 +6230,7 @@
       "target": "class:src/sf2.rs:Zone",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf2.rs",
@@ -6480,7 +6244,7 @@
       "target": "function:src/sf2.rs:test_set",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf2.rs",
@@ -6494,7 +6258,7 @@
       "target": "function:src/sf2.rs:write",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf2.rs",
@@ -6505,17 +6269,10 @@
     },
     {
       "source": "file:src/sf3.rs",
-      "target": "file:src/riff.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sf3.rs",
       "target": "function:src/sf3.rs:is_sf3",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf3.rs",
@@ -6529,7 +6286,7 @@
       "target": "function:src/sf3.rs:to_sf2",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sf3.rs",
@@ -6543,7 +6300,7 @@
       "target": "class:src/sfz/instrument.rs:Curves",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/instrument.rs",
@@ -6557,7 +6314,7 @@
       "target": "class:src/sfz/instrument.rs:Instrument",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/instrument.rs",
@@ -6565,27 +6322,13 @@
       "type": "exports",
       "direction": "forward",
       "weight": 0.8
-    },
-    {
-      "source": "file:src/sfz/instrument.rs",
-      "target": "file:src/sfz/region.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/instrument.rs",
-      "target": "file:src/sfz/text.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
     },
     {
       "source": "file:src/sfz/instrument.rs",
       "target": "function:src/sfz/instrument.rs:at",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/instrument.rs",
@@ -6599,7 +6342,7 @@
       "target": "function:src/sfz/instrument.rs:build",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/instrument.rs",
@@ -6613,7 +6356,7 @@
       "target": "function:src/sfz/instrument.rs:read",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/instrument.rs",
@@ -6627,7 +6370,7 @@
       "target": "class:src/sfz/maps.rs:Articulation",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/maps.rs",
@@ -6641,7 +6384,7 @@
       "target": "class:src/sfz/maps.rs:Map",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/maps.rs",
@@ -6655,7 +6398,7 @@
       "target": "function:src/sfz/maps.rs:for_instrument",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/maps.rs",
@@ -6669,7 +6412,7 @@
       "target": "function:src/sfz/maps.rs:key",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/maps.rs",
@@ -6690,7 +6433,7 @@
       "target": "class:src/sfz/mod.rs:Loaded",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/mod.rs",
@@ -6704,7 +6447,7 @@
       "target": "class:src/sfz/mod.rs:Samples",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/mod.rs",
@@ -6715,24 +6458,10 @@
     },
     {
       "source": "file:src/sfz/mod.rs",
-      "target": "file:src/sfz/instrument.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/mod.rs",
-      "target": "file:src/sfz/sample.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/mod.rs",
       "target": "function:src/sfz/mod.rs:bytes",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/mod.rs",
@@ -6746,7 +6475,7 @@
       "target": "function:src/sfz/mod.rs:load",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/mod.rs",
@@ -6760,7 +6489,7 @@
       "target": "function:src/sfz/mod.rs:trim",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/mod.rs",
@@ -6774,7 +6503,7 @@
       "target": "class:src/sfz/region.rs:Applied",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6788,7 +6517,7 @@
       "target": "class:src/sfz/region.rs:CcFade",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6802,7 +6531,7 @@
       "target": "class:src/sfz/region.rs:Context",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6816,7 +6545,7 @@
       "target": "class:src/sfz/region.rs:Crossfade",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6830,7 +6559,7 @@
       "target": "class:src/sfz/region.rs:Eg",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6844,7 +6573,7 @@
       "target": "class:src/sfz/region.rs:EgKind",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6858,7 +6587,7 @@
       "target": "class:src/sfz/region.rs:EgParam",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6872,7 +6601,7 @@
       "target": "class:src/sfz/region.rs:FilterKind",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6886,7 +6615,7 @@
       "target": "class:src/sfz/region.rs:KeyCenter",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6900,7 +6629,7 @@
       "target": "class:src/sfz/region.rs:Lfo",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6914,7 +6643,7 @@
       "target": "class:src/sfz/region.rs:LfoParam",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6928,7 +6657,7 @@
       "target": "class:src/sfz/region.rs:LoopMode",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6942,7 +6671,7 @@
       "target": "class:src/sfz/region.rs:Mod",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6956,7 +6685,7 @@
       "target": "class:src/sfz/region.rs:OffMode",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6970,7 +6699,7 @@
       "target": "class:src/sfz/region.rs:OldLfo",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6984,7 +6713,7 @@
       "target": "class:src/sfz/region.rs:Region",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -6998,7 +6727,7 @@
       "target": "class:src/sfz/region.rs:SimpleLfo",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7012,7 +6741,7 @@
       "target": "class:src/sfz/region.rs:Source",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7026,7 +6755,7 @@
       "target": "class:src/sfz/region.rs:Target",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7040,7 +6769,7 @@
       "target": "class:src/sfz/region.rs:Trigger",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7054,7 +6783,7 @@
       "target": "class:src/sfz/region.rs:Wave",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7068,7 +6797,7 @@
       "target": "function:src/sfz/region.rs:apply",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7082,7 +6811,7 @@
       "target": "function:src/sfz/region.rs:key",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7096,7 +6825,7 @@
       "target": "function:src/sfz/region.rs:normal",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7110,7 +6839,7 @@
       "target": "function:src/sfz/region.rs:number",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7124,7 +6853,7 @@
       "target": "function:src/sfz/region.rs:shape",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/region.rs",
@@ -7138,7 +6867,7 @@
       "target": "class:src/sfz/sample.rs:Pcm",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sample.rs",
@@ -7152,7 +6881,7 @@
       "target": "class:src/sfz/sample.rs:Sample",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sample.rs",
@@ -7166,7 +6895,7 @@
       "target": "function:src/sfz/sample.rs:at",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sample.rs",
@@ -7180,7 +6909,7 @@
       "target": "function:src/sfz/sample.rs:bytes",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sample.rs",
@@ -7194,7 +6923,7 @@
       "target": "function:src/sfz/sample.rs:decode",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sample.rs",
@@ -7208,7 +6937,7 @@
       "target": "function:src/sfz/sample.rs:read",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sample.rs",
@@ -7222,7 +6951,7 @@
       "target": "class:src/sfz/sampler.rs:Sampler",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7230,69 +6959,6 @@
       "type": "exports",
       "direction": "forward",
       "weight": 0.8
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/biquad.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/palm.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/play.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/pluck.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/sfz/instrument.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/sfz/mod.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/sfz/region.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/sfz/sample.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
-    },
-    {
-      "source": "file:src/sfz/sampler.rs",
-      "target": "file:src/sfz/sinc.rs",
-      "type": "imports",
-      "direction": "forward",
-      "weight": 0.7
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7306,7 +6972,7 @@
       "target": "function:src/sfz/sampler.rs:carried_from",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7320,7 +6986,7 @@
       "target": "function:src/sfz/sampler.rs:carry",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7334,7 +7000,7 @@
       "target": "function:src/sfz/sampler.rs:end_pending",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7348,7 +7014,7 @@
       "target": "function:src/sfz/sampler.rs:end_string",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7362,7 +7028,7 @@
       "target": "function:src/sfz/sampler.rs:for_strings",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7376,7 +7042,7 @@
       "target": "function:src/sfz/sampler.rs:hold",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7390,7 +7056,7 @@
       "target": "function:src/sfz/sampler.rs:new",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7404,7 +7070,7 @@
       "target": "function:src/sfz/sampler.rs:note_off",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7418,7 +7084,7 @@
       "target": "function:src/sfz/sampler.rs:note_on",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7432,7 +7098,7 @@
       "target": "function:src/sfz/sampler.rs:render",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7446,7 +7112,7 @@
       "target": "function:src/sfz/sampler.rs:set_controller",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7460,7 +7126,7 @@
       "target": "function:src/sfz/sampler.rs:set_switch",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7474,7 +7140,7 @@
       "target": "function:src/sfz/sampler.rs:sounding",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7488,7 +7154,7 @@
       "target": "function:src/sfz/sampler.rs:stop",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7502,7 +7168,7 @@
       "target": "function:src/sfz/sampler.rs:update",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sampler.rs",
@@ -7516,7 +7182,7 @@
       "target": "class:src/sfz/sinc.rs:Kernel",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sinc.rs",
@@ -7530,7 +7196,7 @@
       "target": "function:src/sfz/sinc.rs:kernel",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sinc.rs",
@@ -7544,7 +7210,7 @@
       "target": "function:src/sfz/sinc.rs:weights",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/sinc.rs",
@@ -7558,7 +7224,7 @@
       "target": "class:src/sfz/text.rs:Item",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/text.rs",
@@ -7572,7 +7238,7 @@
       "target": "class:src/sfz/text.rs:Text",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/text.rs",
@@ -7586,7 +7252,7 @@
       "target": "function:src/sfz/text.rs:includes",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/text.rs",
@@ -7600,7 +7266,7 @@
       "target": "function:src/sfz/text.rs:read",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/text.rs",
@@ -7614,7 +7280,7 @@
       "target": "function:src/sfz/text.rs:read_with",
       "type": "contains",
       "direction": "forward",
-      "weight": 1.0
+      "weight": 1
     },
     {
       "source": "file:src/sfz/text.rs",
@@ -7622,6 +7288,325 @@
       "type": "exports",
       "direction": "forward",
       "weight": 0.8
+    },
+    {
+      "source": "document:.github/pull_request_template.md",
+      "target": "document:CHANGELOG.md",
+      "type": "references",
+      "direction": "forward",
+      "weight": 1
+    },
+    {
+      "source": "file:src/dls.rs",
+      "target": "file:src/riff.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/dls.rs",
+      "target": "file:src/sf2.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/info.rs",
+      "target": "file:src/settings.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/levels.rs",
+      "target": "file:src/settings.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/biquad.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/dls.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/info.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/levels.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/links.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/palm.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/play.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/pluck.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/riff.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/sets.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/settings.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/sf2.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/sf3.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/lib.rs",
+      "target": "file:src/sfz/mod.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/palm.rs",
+      "target": "file:src/biquad.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/play.rs",
+      "target": "file:src/levels.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/play.rs",
+      "target": "file:src/palm.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/play.rs",
+      "target": "file:src/pluck.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/play.rs",
+      "target": "file:src/settings.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/play.rs",
+      "target": "file:src/sfz/maps.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/play.rs",
+      "target": "file:src/sfz/sampler.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/pluck.rs",
+      "target": "file:src/biquad.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/settings.rs",
+      "target": "file:src/levels.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/settings.rs",
+      "target": "file:src/sets.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sf3.rs",
+      "target": "file:src/riff.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/mod.rs",
+      "target": "file:src/sfz/instrument.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/mod.rs",
+      "target": "file:src/sfz/maps.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/mod.rs",
+      "target": "file:src/sfz/region.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/mod.rs",
+      "target": "file:src/sfz/sample.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/mod.rs",
+      "target": "file:src/sfz/sampler.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/mod.rs",
+      "target": "file:src/sfz/sinc.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/mod.rs",
+      "target": "file:src/sfz/text.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/sampler.rs",
+      "target": "file:src/biquad.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/sampler.rs",
+      "target": "file:src/palm.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
+    },
+    {
+      "source": "file:src/sfz/sampler.rs",
+      "target": "file:src/pluck.rs",
+      "type": "imports",
+      "direction": "forward",
+      "weight": 0.7,
+      "recoveredFromImportMap": true
     }
   ],
   "layers": [
