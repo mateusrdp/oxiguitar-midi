@@ -6,6 +6,14 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **OxiGuitar's SDK v0.29.3** (from v0.29.0), and the manifest asks for plugin interface 3.3 (from 3.1). The README and the manual's Requirements say OxiGuitar 0.29 or later, without the notes on what older releases of the plugin needed; the Cargo.toml comments no longer tell the SDK's history. Dependencies updated in Cargo.lock.
+
+### Fixed
+
+- **The Listening pack workflow** builds OxiGuitar's command line at the tag this plugin's SDK comes from and takes the Guitar Pro plugins from their newest release (`scripts/listening-cli.sh`, one script for its three jobs), instead of OxiGuitar v0.11.0, whose command line can't load today's plugins.
+
 ### Security
 
 - **serde 1.0.230**: the version we used (serde 1.0.229, with serde_core and serde_derive) was yanked from crates.io.

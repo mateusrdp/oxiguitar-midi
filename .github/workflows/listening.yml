@@ -38,16 +38,14 @@ jobs:
       - run: |
           scripts/apt-install.sh libasound2-dev libpipewire-0.3-dev libclang-dev \
             fluid-soundfont-gm musescore-general-soundfont
-      # The command line, the Guitar Pro plugins and the reference songs
-      # come from OxiGuitar v0.11.0 (the tag this plugin is built for); the
-      # MIDI plugin under test is this repository's own. (Once
-      # oxiguitar-guitarpro has a release, the plugins can be its zip.)
-      - name: OxiGuitar's command line and Guitar Pro plugins (v0.11.0)
-        run: |
-          git clone --depth 1 --branch v0.11.0 https://github.com/mateusrdp/oxiguitar .oxiguitar
-          cd .oxiguitar
-          cargo build --release --locked -p oxiguitar-cli
-          for p in gp3 gp4 gp5 gpx gp; do scripts/build-plugins.sh --only "$p"; done
+      # The command line and the reference songs come from OxiGuitar at
+      # the tag this plugin's SDK comes from, the Guitar Pro plugins from
+      # their newest release; the MIDI plugin under test is this
+      # repository's own.
+      - name: OxiGuitar's command line and Guitar Pro plugins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/listening-cli.sh
       - name: This repository's MIDI plugin
         run: |
           ./build-oxp.sh
@@ -100,16 +98,14 @@ jobs:
       - run: |
           scripts/apt-install.sh libasound2-dev libpipewire-0.3-dev libclang-dev \
             fluid-soundfont-gm p7zip-full
-      # The command line, the Guitar Pro plugins and the reference songs
-      # come from OxiGuitar v0.11.0 (the tag this plugin is built for); the
-      # MIDI plugin under test is this repository's own. (Once
-      # oxiguitar-guitarpro has a release, the plugins can be its zip.)
-      - name: OxiGuitar's command line and Guitar Pro plugins (v0.11.0)
-        run: |
-          git clone --depth 1 --branch v0.11.0 https://github.com/mateusrdp/oxiguitar .oxiguitar
-          cd .oxiguitar
-          cargo build --release --locked -p oxiguitar-cli
-          for p in gp3 gp4 gp5 gpx gp; do scripts/build-plugins.sh --only "$p"; done
+      # The command line and the reference songs come from OxiGuitar at
+      # the tag this plugin's SDK comes from, the Guitar Pro plugins from
+      # their newest release; the MIDI plugin under test is this
+      # repository's own.
+      - name: OxiGuitar's command line and Guitar Pro plugins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/listening-cli.sh
       - name: This repository's MIDI plugin
         run: |
           ./build-oxp.sh
@@ -237,16 +233,14 @@ jobs:
       - run: |
           scripts/apt-install.sh libasound2-dev libpipewire-0.3-dev libclang-dev \
             fluid-soundfont-gm p7zip-full
-      # The command line, the Guitar Pro plugins and the reference songs
-      # come from OxiGuitar v0.11.0 (the tag this plugin is built for); the
-      # MIDI plugin under test is this repository's own. (Once
-      # oxiguitar-guitarpro has a release, the plugins can be its zip.)
-      - name: OxiGuitar's command line and Guitar Pro plugins (v0.11.0)
-        run: |
-          git clone --depth 1 --branch v0.11.0 https://github.com/mateusrdp/oxiguitar .oxiguitar
-          cd .oxiguitar
-          cargo build --release --locked -p oxiguitar-cli
-          for p in gp3 gp4 gp5 gpx gp; do scripts/build-plugins.sh --only "$p"; done
+      # The command line and the reference songs come from OxiGuitar at
+      # the tag this plugin's SDK comes from, the Guitar Pro plugins from
+      # their newest release; the MIDI plugin under test is this
+      # repository's own.
+      - name: OxiGuitar's command line and Guitar Pro plugins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/listening-cli.sh
       - name: This repository's MIDI plugin
         run: |
           ./build-oxp.sh
