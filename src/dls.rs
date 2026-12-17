@@ -778,7 +778,7 @@ pub(crate) mod tests {
         ] {
             let _ = to_sf2(&file[..cut]);
         }
-        let mut bad = file.clone();
+        let mut bad = file;
         for i in (12..bad.len()).step_by(37) {
             bad[i] = 0xFF;
             let _ = to_sf2(&bad);
