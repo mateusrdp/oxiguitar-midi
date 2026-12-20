@@ -257,7 +257,7 @@ mod tests {
         for cut in [0, 7, 12, 40, 100, sf2.len() / 2, sf2.len() - 3] {
             let _ = to_sf2(&sf2[..cut]);
         }
-        let mut bad = sf2.clone();
+        let mut bad = sf2;
         bad[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
         let _ = to_sf2(&bad);
     }
