@@ -1,17 +1,16 @@
 {
-  "scriptCompleted": true,
-  "contentDigest": "49ea86cd404bcf17d1593dc1c554f953ddbdf61537ac92565b87031d616e6027",
+  "contentDigest": "5aba0b44147ec9a0de0d23bc0a1dccc14a7ea98dd02e82b5830591e2c28b9197",
   "files": [
     {
       "path": ".github/dependabot.yml",
       "language": "yaml",
-      "sizeLines": 24,
+      "sizeLines": 21,
       "fileCategory": "config"
     },
     {
       "path": ".github/pull_request_template.md",
       "language": "markdown",
-      "sizeLines": 15,
+      "sizeLines": 14,
       "fileCategory": "docs"
     },
     {
@@ -21,9 +20,15 @@
       "fileCategory": "infra"
     },
     {
+      "path": ".github/workflows/docs.yml",
+      "language": "yaml",
+      "sizeLines": 89,
+      "fileCategory": "infra"
+    },
+    {
       "path": ".github/workflows/listening.yml",
       "language": "yaml",
-      "sizeLines": 325,
+      "sizeLines": 322,
       "fileCategory": "infra"
     },
     {
@@ -41,37 +46,37 @@
     {
       "path": "CHANGELOG.md",
       "language": "markdown",
-      "sizeLines": 62,
+      "sizeLines": 178,
       "fileCategory": "docs"
     },
     {
       "path": "CLAUDE.md",
       "language": "markdown",
-      "sizeLines": 33,
+      "sizeLines": 35,
       "fileCategory": "docs"
     },
     {
       "path": "CONTRIBUTING.md",
       "language": "markdown",
-      "sizeLines": 42,
+      "sizeLines": 24,
       "fileCategory": "docs"
     },
     {
       "path": "Cargo.toml",
       "language": "toml",
-      "sizeLines": 63,
+      "sizeLines": 64,
       "fileCategory": "config"
     },
     {
       "path": "README.md",
       "language": "markdown",
-      "sizeLines": 34,
+      "sizeLines": 43,
       "fileCategory": "docs"
     },
     {
       "path": "build-oxp.sh",
       "language": "shell",
-      "sizeLines": 56,
+      "sizeLines": 78,
       "fileCategory": "script"
     },
     {
@@ -85,6 +90,66 @@
       "language": "toml",
       "sizeLines": 64,
       "fileCategory": "config"
+    },
+    {
+      "path": "docs/manual/book.toml",
+      "language": "toml",
+      "sizeLines": 19,
+      "fileCategory": "config"
+    },
+    {
+      "path": "docs/manual/src/README.md",
+      "language": "markdown",
+      "sizeLines": 29,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/SUMMARY.md",
+      "language": "markdown",
+      "sizeLines": 11,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/credits.md",
+      "language": "markdown",
+      "sizeLines": 35,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/features.md",
+      "language": "markdown",
+      "sizeLines": 24,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/how-it-works.md",
+      "language": "markdown",
+      "sizeLines": 57,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/install.md",
+      "language": "markdown",
+      "sizeLines": 60,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/requirements.md",
+      "language": "markdown",
+      "sizeLines": 14,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/testing.md",
+      "language": "markdown",
+      "sizeLines": 52,
+      "fileCategory": "docs"
+    },
+    {
+      "path": "docs/manual/src/use-cases.md",
+      "language": "markdown",
+      "sizeLines": 33,
+      "fileCategory": "docs"
     },
     {
       "path": "fixtures/sfz/README.md",
@@ -113,7 +178,7 @@
     {
       "path": "manifest.json",
       "language": "json",
-      "sizeLines": 19,
+      "sizeLines": 23,
       "fileCategory": "config"
     },
     {
@@ -123,10 +188,22 @@
       "fileCategory": "config"
     },
     {
-      "path": "scripts/check-dco.sh",
+      "path": "scripts/apt-install.sh",
       "language": "shell",
-      "sizeLines": 70,
+      "sizeLines": 140,
       "fileCategory": "script"
+    },
+    {
+      "path": "scripts/test-all.py",
+      "language": "python",
+      "sizeLines": 1393,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/biquad.rs",
+      "language": "rust",
+      "sizeLines": 93,
+      "fileCategory": "code"
     },
     {
       "path": "src/dls.rs",
@@ -137,25 +214,49 @@
     {
       "path": "src/info.rs",
       "language": "rust",
-      "sizeLines": 290,
+      "sizeLines": 302,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/levels.rs",
+      "language": "rust",
+      "sizeLines": 133,
       "fileCategory": "code"
     },
     {
       "path": "src/lib.rs",
       "language": "rust",
-      "sizeLines": 428,
+      "sizeLines": 562,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/links.rs",
+      "language": "rust",
+      "sizeLines": 65,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/palm.rs",
+      "language": "rust",
+      "sizeLines": 154,
       "fileCategory": "code"
     },
     {
       "path": "src/play.rs",
       "language": "rust",
-      "sizeLines": 1430,
+      "sizeLines": 2062,
+      "fileCategory": "code"
+    },
+    {
+      "path": "src/pluck.rs",
+      "language": "rust",
+      "sizeLines": 560,
       "fileCategory": "code"
     },
     {
       "path": "src/riff.rs",
       "language": "rust",
-      "sizeLines": 115,
+      "sizeLines": 193,
       "fileCategory": "code"
     },
     {
@@ -167,7 +268,7 @@
     {
       "path": "src/settings.rs",
       "language": "rust",
-      "sizeLines": 765,
+      "sizeLines": 858,
       "fileCategory": "code"
     },
     {
@@ -191,7 +292,7 @@
     {
       "path": "src/sfz/maps.rs",
       "language": "rust",
-      "sizeLines": 247,
+      "sizeLines": 347,
       "fileCategory": "code"
     },
     {
@@ -215,7 +316,7 @@
     {
       "path": "src/sfz/sampler.rs",
       "language": "rust",
-      "sizeLines": 2089,
+      "sizeLines": 2277,
       "fileCategory": "code"
     },
     {
@@ -231,15 +332,21 @@
       "fileCategory": "code"
     },
     {
-      "path": "src/track.rs",
-      "language": "rust",
-      "sizeLines": 287,
-      "fileCategory": "code"
-    },
-    {
       "path": "tests/contract.rs",
       "language": "rust",
       "sizeLines": 30,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/dialog.rs",
+      "language": "rust",
+      "sizeLines": 178,
+      "fileCategory": "code"
+    },
+    {
+      "path": "tests/no_sets.rs",
+      "language": "rust",
+      "sizeLines": 107,
       "fileCategory": "code"
     },
     {
@@ -247,30 +354,139 @@
       "language": "rust",
       "sizeLines": 109,
       "fileCategory": "code"
+    },
+    {
+      "path": "tests/suite.json",
+      "language": "json",
+      "sizeLines": 6,
+      "fileCategory": "config"
+    },
+    {
+      "path": "ui/midi.slint",
+      "language": "slint",
+      "sizeLines": 136,
+      "fileCategory": "code"
     }
   ],
-  "totalFiles": 41,
+  "totalFiles": 61,
   "filteredByIgnore": 0,
   "estimatedComplexity": "moderate",
   "failures": [],
-  "stats": {
-    "filesScanned": 41,
-    "byCategory": {
-      "config": 6,
-      "docs": 6,
-      "infra": 4,
-      "script": 2,
-      "code": 23
-    },
-    "byLanguage": {
-      "yaml": 5,
-      "markdown": 6,
-      "toml": 4,
-      "shell": 2,
-      "flac": 2,
-      "ogg": 1,
-      "json": 1,
-      "rust": 20
-    }
-  }
+  "importMap": {
+    ".github/dependabot.yml": [],
+    ".github/pull_request_template.md": [],
+    ".github/workflows/ci.yml": [],
+    ".github/workflows/docs.yml": [],
+    ".github/workflows/listening.yml": [],
+    ".github/workflows/publish.yml": [],
+    ".github/workflows/release.yml": [],
+    "CHANGELOG.md": [],
+    "CLAUDE.md": [],
+    "CONTRIBUTING.md": [],
+    "Cargo.toml": [],
+    "README.md": [],
+    "build-oxp.sh": [],
+    "clippy.toml": [],
+    "deny.toml": [],
+    "docs/manual/book.toml": [],
+    "docs/manual/src/README.md": [],
+    "docs/manual/src/SUMMARY.md": [],
+    "docs/manual/src/credits.md": [],
+    "docs/manual/src/features.md": [],
+    "docs/manual/src/how-it-works.md": [],
+    "docs/manual/src/install.md": [],
+    "docs/manual/src/requirements.md": [],
+    "docs/manual/src/testing.md": [],
+    "docs/manual/src/use-cases.md": [],
+    "fixtures/sfz/README.md": [],
+    "fixtures/sfz/sine-16.flac": [],
+    "fixtures/sfz/sine-24.flac": [],
+    "fixtures/sfz/sine.ogg": [],
+    "manifest.json": [],
+    "rustfmt.toml": [],
+    "scripts/apt-install.sh": [],
+    "scripts/test-all.py": [],
+    "src/biquad.rs": [],
+    "src/dls.rs": [
+      "src/riff.rs",
+      "src/sf2.rs"
+    ],
+    "src/info.rs": [
+      "src/settings.rs"
+    ],
+    "src/levels.rs": [
+      "src/settings.rs"
+    ],
+    "src/lib.rs": [
+      "src/biquad.rs",
+      "src/dls.rs",
+      "src/info.rs",
+      "src/levels.rs",
+      "src/links.rs",
+      "src/palm.rs",
+      "src/play.rs",
+      "src/pluck.rs",
+      "src/riff.rs",
+      "src/sets.rs",
+      "src/settings.rs",
+      "src/sf2.rs",
+      "src/sf3.rs",
+      "src/sfz/mod.rs"
+    ],
+    "src/links.rs": [],
+    "src/palm.rs": [
+      "src/biquad.rs"
+    ],
+    "src/play.rs": [
+      "src/levels.rs",
+      "src/palm.rs",
+      "src/pluck.rs",
+      "src/settings.rs",
+      "src/sfz/maps.rs",
+      "src/sfz/sampler.rs"
+    ],
+    "src/pluck.rs": [
+      "src/biquad.rs"
+    ],
+    "src/riff.rs": [],
+    "src/sets.rs": [],
+    "src/settings.rs": [
+      "src/levels.rs",
+      "src/sets.rs"
+    ],
+    "src/sf2.rs": [],
+    "src/sf3.rs": [
+      "src/riff.rs"
+    ],
+    "src/sfz/instrument.rs": [],
+    "src/sfz/maps.rs": [],
+    "src/sfz/mod.rs": [
+      "src/sfz/instrument.rs",
+      "src/sfz/maps.rs",
+      "src/sfz/region.rs",
+      "src/sfz/sample.rs",
+      "src/sfz/sampler.rs",
+      "src/sfz/sinc.rs",
+      "src/sfz/text.rs"
+    ],
+    "src/sfz/region.rs": [],
+    "src/sfz/sample.rs": [],
+    "src/sfz/sampler.rs": [
+      "src/biquad.rs",
+      "src/palm.rs",
+      "src/pluck.rs"
+    ],
+    "src/sfz/sinc.rs": [],
+    "src/sfz/text.rs": [],
+    "tests/contract.rs": [],
+    "tests/dialog.rs": [],
+    "tests/no_sets.rs": [],
+    "tests/realtime.rs": [],
+    "tests/suite.json": [],
+    "ui/midi.slint": []
+  },
+  "name": "oxiguitar-midi",
+  "description": "No description available",
+  "languages": [],
+  "frameworks": []
 }
