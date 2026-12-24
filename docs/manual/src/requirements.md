@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- OxiGuitar 0.29 or later (plugin interface 3.3). See [the OxiGuitar manual](https://mateusrdp.github.io/oxiguitar/).
+- OxiGuitar 1.0 or later. See [the OxiGuitar manual](https://mateusrdp.github.io/oxiguitar/).
 - Windows, macOS or Linux.
 - An audio output plugin to send the sound to your speakers.
 - At least one sound set. Every system comes with a basic General MIDI one.

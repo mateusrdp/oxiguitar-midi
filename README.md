@@ -16,7 +16,7 @@ The manual is at <https://mateusrdp.github.io/oxiguitar-midi/>. Its source is in
 
 ## Install
 
-Every [release](https://github.com/mateusrdp/oxiguitar-midi/releases) holds a zip per system (Linux x86_64 and ARM64, Windows x86_64 and ARM64, macOS), a `.deb` and an `.rpm` for Linux, a per-user Windows installer (no administrator needed), a macOS `.pkg`, and a `SHA256SUMS` file. The [manual's install page](https://mateusrdp.github.io/oxiguitar-midi/install.html) says which one to use and how to keep it updated. The plugin needs OxiGuitar 0.29 or later (plugin interface 3.3); its 0.6 releases work with 0.25, its 0.2 releases work with 0.21 and later.
+Every [release](https://github.com/mateusrdp/oxiguitar-midi/releases) holds a zip per system (Linux x86_64 and ARM64, Windows x86_64 and ARM64, macOS), a `.deb` and an `.rpm` for Linux, a per-user Windows installer (no administrator needed), a macOS `.pkg`, and a `SHA256SUMS` file. The [manual's install page](https://mateusrdp.github.io/oxiguitar-midi/install.html) says which one to use and how to keep it updated. The plugin needs OxiGuitar 1.0 or later; its 0.6 releases work with 0.25, its 0.2 releases work with 0.21 and later.
 
 ## Build and test
 
@@ -32,7 +32,7 @@ python3 scripts/test-all.py   # every test, as the manual's Testing page says
 
 ## History
 
-This plugin lived in the OxiGuitar repository (as `plugins/soundfont` and then `plugins/midi`) until its version 0.11.0. Its history came along; an issue number such as `mateusrdp/oxiguitar#123` in an old commit message is in that repository.
+This plugin lived in the OxiGuitar repository (as `plugins/soundfont` and then `plugins/midi`) at first. Its history came along; an issue number such as `mateusrdp/oxiguitar#123` in an old commit message is in that repository.
 
 ## Credits
 
