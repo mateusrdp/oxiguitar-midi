@@ -3,7 +3,7 @@
 
 //! How a note is struck (mateusrdp/oxiguitar#364): down or up, with a
 //! plectrum or a finger, landing on its ringing string or carrying on from
-//! another, as its flags say (plugin interface 3.1: the timeline writes what
+//! another, as its flags say (the timeline writes what
 //! the score marks, the picking plugin decides the rest). A note whose flags
 //! say nothing of it plays as before.
 //!

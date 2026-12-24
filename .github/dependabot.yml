@@ -9,8 +9,7 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      # OxiGuitar's crates are pinned by git tag on purpose (interface 1.4 is
-      # frozen). Dependabot reads the tag against the crates' own versions and
+      # OxiGuitar's crates are pinned by git tag on purpose. Dependabot reads the tag against the crates' own versions and
       # proposes other tags, so every oxiguitar-* crate moves by hand.
       - dependency-name: "oxiguitar-*"
   - package-ecosystem: github-actions
