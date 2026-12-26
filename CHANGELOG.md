@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The README and the manual say how to install the plugin with Homebrew on macOS.
+
 ## [1.0.0] - 2026-12-24
 
 The first public, stable release, made for OxiGuitar 1.0. The versions before it were for testers and aren't supported.
