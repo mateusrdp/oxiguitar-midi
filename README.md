@@ -18,6 +18,8 @@ The manual is at <https://mateusrdp.github.io/oxiguitar-midi/>. Its source is in
 
 Every [release](https://github.com/mateusrdp/oxiguitar-midi/releases) holds a zip per system (Linux x86_64 and ARM64, Windows x86_64 and ARM64, macOS), a `.deb` and an `.rpm` for Linux, a per-user Windows installer (no administrator needed), a macOS `.pkg`, and a `SHA256SUMS` file. The [manual's install page](https://mateusrdp.github.io/oxiguitar-midi/install.html) says which one to use and how to keep it updated. The plugin needs OxiGuitar 1.0 or later; its 0.6 releases work with 0.25, its 0.2 releases work with 0.21 and later.
 
+On macOS, Homebrew installs it too, from [our tap](https://github.com/mateusrdp/homebrew-oxiguitar): `brew install --cask oxiguitar-midi`; `oxiguitar` brings it by itself.
+
 ## Build and test
 
 Rust 1.99 or later from [rustup](https://rustup.rs). The plugin SDK comes from OxiGuitar's repository by git tag, or by commit while the interface it needs (1.9) is not released yet; nothing of OxiGuitar's is on crates.io.
